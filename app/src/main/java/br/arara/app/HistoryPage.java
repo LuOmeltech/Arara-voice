@@ -64,7 +64,10 @@ final class HistoryPage extends MainView.Page {
         this.history = history;
         this.dictionary = dictionary;
         this.onChange = onChange;
-        newTerms = new TermChips(onNewTerm);
+        newTerms = new TermChips(onNewTerm, term -> {
+            dictionary.ignore(term);
+            showDetail(list.getSelectedValue()); // sem refresh: a seleção do ditado aberto continua
+        });
         newTermsBox = Ui.column(Ui.caption("FORA DO DICIONÁRIO"), Ui.gap(2), newTerms, Ui.gap(10));
 
         search.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, Ui.icon("search", 20, Theme.TEXT_SOFT));
@@ -172,7 +175,7 @@ final class HistoryPage extends MainView.Page {
         copy.setEnabled(e != null && !e.texto().isBlank());
         Map<String, String> terms = new LinkedHashMap<>();
         if (e != null) {
-            for (String t : NewTerms.in(e.texto(), dictionary.all())) if (terms.size() < MAX_NEW_TERMS) terms.put(t, t);
+            for (String t : NewTerms.in(e.texto(), dictionary.all(), dictionary.ignored())) if (terms.size() < MAX_NEW_TERMS) terms.put(t, t);
         }
         newTerms.set(terms);
         newTermsBox.setVisible(!terms.isEmpty());

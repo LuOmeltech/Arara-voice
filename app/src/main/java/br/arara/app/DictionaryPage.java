@@ -21,6 +21,7 @@ import java.awt.Insets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Dicionário: "quando ouvir X, escrever Y". */
 final class DictionaryPage extends MainView.Page {
@@ -30,7 +31,9 @@ final class DictionaryPage extends MainView.Page {
     private final HistoryStore history;
     private final Runnable onChange;
     /** Termos dos ditados que ainda não estão no dicionário, do mais frequente para o menos. */
-    final TermChips suggestions = new TermChips(this::prefill);
+    final TermChips suggestions = new TermChips(this::prefill, this::ignore);
+    /** "3 ignorados · Mostrar de novo": o "Ignorar" nunca é definitivo. */
+    final JButton restore = Ui.link("", Theme.semibold(12), Theme.TEXT_SOFT);
     private final JPanel suggestionsBox;
     private final JTextField hear = Ui.field("ex.: uísper");
     private final JTextField write = Ui.field("ex.: Whisper");
@@ -84,7 +87,11 @@ final class DictionaryPage extends MainView.Page {
         suggestionsCard.setBorder(new EmptyBorder(14, 20, 10, 20));
         suggestionsCard.add(Ui.column(Ui.caption("SUGESTÕES DOS SEUS DITADOS"), Ui.gap(4),
                 Ui.label("Termos que ainda não estão no dicionário. Clique para conferir como o Arara escreveu.",
-                        Theme.regular(13), Theme.TEXT_SOFT), Ui.gap(2), suggestions));
+                        Theme.regular(13), Theme.TEXT_SOFT), Ui.gap(2), suggestions, restore));
+        restore.addActionListener(e -> {
+            dictionary.unignoreAll();
+            refresh();
+        });
         suggestionsBox = new JPanel(new BorderLayout());
         suggestionsBox.setOpaque(false);
         suggestionsBox.setBorder(new EmptyBorder(16, 0, 0, 0));
@@ -130,11 +137,20 @@ final class DictionaryPage extends MainView.Page {
         rows.repaint();
 
         Map<String, String> found = new LinkedHashMap<>();
-        for (NewTerms.Suggestion s : NewTerms.across(history.all(), terms, MAX_SUGGESTIONS)) {
+        Set<String> ignored = dictionary.ignored();
+        for (NewTerms.Suggestion s : NewTerms.across(history.all(), terms, ignored, MAX_SUGGESTIONS)) {
             found.put(s.term(), s.count() > 1 ? s.term() + " · " + s.count() + "x" : s.term());
         }
         suggestions.set(found);
-        suggestionsBox.setVisible(!found.isEmpty());
+        restore.setText(ignored.size() + (ignored.size() == 1 ? " ignorado" : " ignorados") + " · Mostrar de novo");
+        restore.setVisible(!ignored.isEmpty());
+        suggestionsBox.setVisible(!found.isEmpty() || !ignored.isEmpty());
+        suggestionsBox.revalidate();
+    }
+
+    private void ignore(String term) {
+        dictionary.ignore(term);
+        refresh();
     }
 
     /**

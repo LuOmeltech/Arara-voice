@@ -43,6 +43,16 @@ class NewTermsTest {
     }
 
     @Test
+    void termosIgnoradosSaemDasSugestoes() {
+        assertEquals(List.of("GitHub"), NewTerms.in("O PRD do Claude está no GitHub.", NONE, java.util.Set.of("prd", "claude")));
+        LocalDateTime t = LocalDateTime.of(2026, 11, 28, 10, 0);
+        List<HistoryEntry> history = List.of(new HistoryEntry(t, "Manda o PDF para o Davi."),
+                new HistoryEntry(t, "O PDF do Davi."));
+        assertEquals(List.of(new NewTerms.Suggestion("Davi", 2)),
+                NewTerms.across(history, NONE, java.util.Set.of("pdf"), 10), "o limite vale depois de tirar os ignorados");
+    }
+
+    @Test
     void sugestoesDoHistoricoOrdenadasPorFrequencia() {
         LocalDateTime t = LocalDateTime.of(2026, 11, 19, 10, 0);
         List<HistoryEntry> history = List.of(

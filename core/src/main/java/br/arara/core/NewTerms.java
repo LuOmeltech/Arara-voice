@@ -30,7 +30,13 @@ public final class NewTerms {
 
     /** Termos de um ditado, na ordem em que aparecem, sem repetir (sem diferenciar maiúsculas). */
     public static List<String> in(String text, Collection<Term> dictionary) {
+        return in(text, dictionary, Set.of());
+    }
+
+    /** Igual a {@link #in(String, Collection)}, sem os termos que a pessoa ignorou (em minúsculas). */
+    public static List<String> in(String text, Collection<Term> dictionary, Set<String> ignored) {
         Set<String> known = documented(dictionary);
+        known.addAll(ignored);
         Map<String, String> found = new LinkedHashMap<>();
         Matcher m = WORD.matcher(text);
         while (m.find()) {
@@ -47,10 +53,16 @@ public final class NewTerms {
      * primeiro na lista (o histórico vem do mais novo para o mais antigo).
      */
     public static List<Suggestion> across(List<HistoryEntry> history, Collection<Term> dictionary, int limit) {
+        return across(history, dictionary, Set.of(), limit);
+    }
+
+    /** Igual a {@link #across(List, Collection, int)}, sem os termos que a pessoa ignorou (em minúsculas). */
+    public static List<Suggestion> across(List<HistoryEntry> history, Collection<Term> dictionary, Set<String> ignored,
+                                          int limit) {
         Map<String, String> form = new LinkedHashMap<>();
         Map<String, Integer> count = new LinkedHashMap<>();
         for (HistoryEntry e : history) {
-            for (String term : in(e.texto(), dictionary)) {
+            for (String term : in(e.texto(), dictionary, ignored)) {
                 String key = term.toLowerCase(Locale.ROOT);
                 form.putIfAbsent(key, term);
                 count.merge(key, 1, Integer::sum);

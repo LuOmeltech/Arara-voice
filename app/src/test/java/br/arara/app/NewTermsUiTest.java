@@ -33,6 +33,46 @@ class NewTermsUiTest {
     }
 
     @Test
+    void ignorarNoHistoricoTiraOTermoEMantemODitadoAberto() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            DemoCore core = new DemoCore();
+            core.history().append(new HistoryEntry(LocalDateTime.now(), "Abre o PRD no GitHub e manda para o Davi."));
+            HistoryPage page = new HistoryPage(core.history(), core.dictionary(), () -> {}, t -> {});
+            page.refresh();
+            page.newTerms.ignore("Davi");
+            assertEquals(List.of("PRD", "GitHub"), page.newTerms.terms());
+            assertTrue(core.dictionary().ignored().contains("davi"));
+        });
+    }
+
+    @Test
+    void ignorarNoDicionarioEMostrarDeNovo() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            DemoCore core = new DemoCore();
+            core.history().clear(); // só o ditado deste teste
+            core.history().append(new HistoryEntry(LocalDateTime.now(), "O PRD do Davi."));
+            DictionaryPage page = new DictionaryPage(core.dictionary(), core.history(), () -> {});
+            page.refresh();
+            assertFalse(page.restore.isVisible(), "sem ignorados, sem link");
+
+            page.suggestions.ignore("PRD");
+            assertEquals(List.of("Davi"), page.suggestions.terms());
+            assertTrue(page.restore.isVisible());
+            assertTrue(page.restore.getText().startsWith("1 ignorado"));
+
+            page.suggestions.ignore("Davi");
+            assertFalse(page.suggestions.isVisible(), "todos ignorados: a fileira some, o link fica");
+            assertTrue(page.restore.isVisible());
+
+            page.restore.doClick();
+            assertEquals(List.of("PRD", "Davi"), page.suggestions.terms());
+            assertFalse(page.restore.isVisible());
+        });
+    }
+
+    @Test
     void semTermosNovosAFaixaSome() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             Theme.install();

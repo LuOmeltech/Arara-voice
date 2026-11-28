@@ -83,6 +83,26 @@ class StoresTest {
     }
 
     @Test
+    void ignoredTermsPersistBesideTheDictionary() throws Exception {
+        Path file = dir.resolve("dicionario.json");
+        DictionaryStore d = new JsonDictionaryStore(file);
+        d.add(new Term("davi", "Davi"));
+        d.ignore("PRD");
+        d.ignore("prd");
+        d.ignore("Claude");
+        d.ignore(" ");
+        assertEquals(java.util.Set.of("prd", "claude"), d.ignored());
+        assertEquals("[\n  {\"ouvir\":\"davi\",\"escrever\":\"Davi\"}\n]\n", Files.readString(file),
+                "o dicionario.json continua no formato das versões antigas");
+
+        DictionaryStore reloaded = new JsonDictionaryStore(file);
+        assertEquals(java.util.Set.of("prd", "claude"), reloaded.ignored());
+        reloaded.unignoreAll();
+        assertEquals(java.util.Set.of(), new JsonDictionaryStore(file).ignored());
+        assertEquals(List.of(new Term("davi", "Davi")), new JsonDictionaryStore(file).all());
+    }
+
+    @Test
     void settingsDefaultsAndRoundTrip() throws Exception {
         Path file = dir.resolve("config.json");
         assertEquals(Settings.defaults(), new JsonSettingsStore(file).load());

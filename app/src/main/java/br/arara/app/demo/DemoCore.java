@@ -14,7 +14,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -64,10 +67,14 @@ public final class DemoCore {
         private final List<Term> terms = new ArrayList<>(List.of(
                 new Term("uísper", "Whisper"), new Term("jota pê ene i", "JNI"), new Term("vê esse code", "VS Code"),
                 new Term("pê tê bê erre", "PT-BR"), new Term("arara", "Arara")));
+        private final Set<String> ignored = new LinkedHashSet<>();
 
         public synchronized List<Term> all() { return List.copyOf(terms); }
         public synchronized void add(Term term) { terms.add(term); }
         public synchronized void remove(Term term) { terms.remove(term); }
+        public synchronized Set<String> ignored() { return Set.copyOf(ignored); }
+        public synchronized void ignore(String term) { ignored.add(term.toLowerCase(Locale.ROOT)); }
+        public synchronized void unignoreAll() { ignored.clear(); }
 
         public synchronized String apply(String text) {
             for (Term t : terms) {
