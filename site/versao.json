@@ -1,19 +1,23 @@
 {
-  "versao": "0.4.7",
-  "data": "2026-11-23",
-  "notas": "Mac sem travar na GPU, colar certo em apps Electron, pop-up sem piscar e estilo Só a arara.",
+  "versao": "0.5.0",
+  "data": "2026-11-29",
+  "notas": "Linux estável, sugestões de termos para o Dicionário com botão Ignorar e Mac só na barra de menus.",
   "arquivos": {
     "windows": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.4.7/Arara-Setup-0.4.7.exe",
-      "sha256": "3c3db24f72744ee59e3ecdeb47475492a55f5ccde12c3e483251f9554d659cc9"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.5.0/Arara-Setup-0.5.0.exe",
+      "sha256": "1d4474a3c7d16a19a7993e3011019d951c7f59e1df0713fb39f9a56124128bc8"
     },
     "mac-arm64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.4.7/Arara-0.4.7-Mac-AppleSilicon.dmg",
-      "sha256": "630fd436855afa653125bd03d170eb6bafa3391e0194127d84b69cec2d30db2c"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.5.0/Arara-0.5.0-Mac-AppleSilicon.dmg",
+      "sha256": "829fe4c39a2664215f50a5fa3c91bba0dfcc9b2b91a6c27f79b4fb80dfcf1cb0"
     },
     "mac-x64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.4.7/Arara-0.4.7-Mac-Intel.dmg",
-      "sha256": "43313fd5b7a91ebaaeddc92bf3f0080a2a346a9ee0cc1078ced4228cea1172ee"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.5.0/Arara-0.5.0-Mac-Intel.dmg",
+      "sha256": "d69bf5c93ab6dc299ad3f8c364e2191935beaa53790e170ae6bf87a1072584f9"
+    },
+    "linux-x64": {
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.5.0/Arara-0.5.0-x86_64.AppImage",
+      "sha256": "4de4835bf7d38fdeb920cbc0e77017f0ef861033acb0812541e9fbabc4e20a42"
     }
   }
 }
