@@ -100,10 +100,39 @@
           <li><a href="mac.html">Arara no Mac</a></li>
           <li><a href="politica.html" lang="en">Code signing policy</a></li>
         </ul>
-        <p class="usos-rodape">Usos: <a href="ditar-no-claude-code.html">Claude Code</a> · <a href="ditar-no-chatgpt.html">ChatGPT</a> · <a href="ditar-no-whatsapp-web.html">WhatsApp Web</a> · <a href="ditar-no-vs-code.html">VS Code</a> · <a href="comparar.html" aria-current="page">Comparar</a></p>
+        <p class="usos-rodape">Usos: <a href="ditar-no-claude-code.html">Claude Code</a> · <a href="ditar-no-chatgpt.html">ChatGPT</a> · <a href="ditar-no-whatsapp-web.html">WhatsApp Web</a> · <a href="ditar-no-vs-code.html">VS Code</a> · <a href="comparar.html">Comparar</a></p>
         <p class="marcas">Marcas e logos pertencem aos respectivos donos.</p>
       </div>
     </div>
   </footer>
+  <script>
+    (function () {
+      var campo = document.getElementById("pix-codigo");
+      var botao = document.getElementById("pix-copiar");
+      var aviso = document.getElementById("pix-aviso");
+      function avisar(texto) { aviso.textContent = texto; setTimeout(function () { aviso.textContent = ""; }, 4000); }
+      // Plano B (iPhone e navegadores antigos): seleciona o campo e usa o copiar do sistema.
+      function copiarSelecionando() {
+        campo.removeAttribute("readonly");
+        campo.focus();
+        campo.setSelectionRange(0, campo.value.length);
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        campo.setAttribute("readonly", "");
+        return ok;
+      }
+      botao.addEventListener("click", function () {
+        var codigo = campo.value.trim();
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(codigo).then(function () { avisar("Copiado! Cole no app do seu banco, em PIX copia e cola."); },
+            function () { avisar(copiarSelecionando() ? "Copiado! Cole no app do seu banco." : "Não deu para copiar sozinho: o código ficou selecionado, toque e copie."); });
+        } else {
+          avisar(copiarSelecionando() ? "Copiado! Cole no app do seu banco." : "Não deu para copiar sozinho: o código ficou selecionado, toque e copie.");
+        }
+      });
+      // Tocar no campo seleciona o código inteiro, para copiar à mão.
+      campo.addEventListener("focus", function () { campo.setSelectionRange(0, campo.value.length); });
+    })();
+  </script>
 </body>
 </html>
