@@ -1,23 +1,23 @@
 {
-  "versao": "0.5.0",
-  "data": "2026-11-29",
-  "notas": "Linux estável, sugestões de termos para o Dicionário com botão Ignorar e Mac só na barra de menus.",
+  "versao": "0.6.0",
+  "data": "2026-12-01",
+  "notas": "Novo modelo Rápido (Parakeet) e aviso \"Não colou\".",
   "arquivos": {
     "windows": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.5.0/Arara-Setup-0.5.0.exe",
-      "sha256": "1d4474a3c7d16a19a7993e3011019d951c7f59e1df0713fb39f9a56124128bc8"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-Setup-0.6.0.exe",
+      "sha256": "7f854bd4ec304532ff48c24228f01793fa5445bf8ed5312e42d08adcc7ac6862"
     },
     "mac-arm64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.5.0/Arara-0.5.0-Mac-AppleSilicon.dmg",
-      "sha256": "829fe4c39a2664215f50a5fa3c91bba0dfcc9b2b91a6c27f79b4fb80dfcf1cb0"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-Mac-AppleSilicon.dmg",
+      "sha256": "e59ccde39aff951e9f23094c31c3505c6e2905cf34c66ec1129c4137818fc9ff"
     },
     "mac-x64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.5.0/Arara-0.5.0-Mac-Intel.dmg",
-      "sha256": "d69bf5c93ab6dc299ad3f8c364e2191935beaa53790e170ae6bf87a1072584f9"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-Mac-Intel.dmg",
+      "sha256": "d47b507437def9fd0ed00d0326a3f9bf71fc3a9d2c4b2f98b2ecf07bb635aec5"
     },
     "linux-x64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.5.0/Arara-0.5.0-x86_64.AppImage",
-      "sha256": "4de4835bf7d38fdeb920cbc0e77017f0ef861033acb0812541e9fbabc4e20a42"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-x86_64.AppImage",
+      "sha256": "30b4a629072e86a12aed0dd449bd885f75eecb3784542eb9553f5e2d5a3addb2"
     }
   }
 }
