@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apoie o Arara: um cafezinho via PIX</title>
+  <meta name="description" content="O Arara é e continua grátis. Se ele te ajudou, um cafezinho via PIX ajuda a manter o projeto.">
+  <link rel="canonical" href="https://arara-voice.vercel.app/apoie.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arara">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Apoie o Arara">
+  <meta property="og:description" content="O Arara é e continua grátis. Se ele te ajudou, um cafezinho via PIX ajuda a manter o projeto.">
+  <meta property="og:url" content="https://arara-voice.vercel.app/apoie.html">
+  <meta property="og:image" content="https://arara-voice.vercel.app/assets/og/arara-og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Arara: fale, não digite. Ditado por voz em português, 100% no seu computador.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Apoie o Arara">
+  <meta name="twitter:description" content="O Arara é e continua grátis. Se ele te ajudou, um cafezinho via PIX ajuda a manter o projeto.">
+  <meta name="twitter:image" content="https://arara-voice.vercel.app/assets/og/arara-og.png">
+  <meta name="twitter:image:alt" content="Arara: fale, não digite. Ditado por voz em português, 100% no seu computador.">
+  <meta name="theme-color" content="#0F1712">
+  <link rel="icon" type="image/png" href="assets/img/arara-pousada.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800;6..12,900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="paginas.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Arara",
+      "item": "https://arara-voice.vercel.app/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Apoie",
+      "item": "https://arara-voice.vercel.app/apoie.html"
+    }
+  ]
+}
+  </script>
+  <!-- Vercel Web Analytics: conta visitas sem cookies; só funciona com o Analytics ligado no projeto. -->
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo">
+    <nav class="nav" aria-label="Principal">
+      <a class="marca" href="index.html"><span class="pixels" aria-hidden="true"><i></i><i></i><i></i></span>Arara</a>
+      <a class="voltar" href="index.html">Voltar ao site</a>
+    </nav>
+  </header>
+
+  <main id="conteudo" class="wrap doc">
+    <p class="chip">Apoie</p>
+    <h1>Apoie o Arara</h1>
+    <p class="sub">O Arara é grátis e vai continuar grátis. Se ele te ajudou e você quer me pagar um cafezinho, qualquer valor via PIX ajuda a manter o projeto.</p>
+    <section class="cartao pix" aria-labelledby="pix">
+      <h2 id="pix">Cafezinho via PIX</h2>
+      <img class="pix-qr" src="assets/pix-qr.svg" width="232" height="232" alt="QR code do PIX para apoiar o Arara">
+      <p>Escaneie o QR code no app do seu banco, ou use o PIX copia e cola. Você escolhe o valor.</p>
+      <label class="rotulo" for="pix-codigo">PIX copia e cola</label>
+      <!-- pix:inicio --><textarea id="pix-codigo" class="pix-codigo" readonly rows="4">00020126580014br.gov.bcb.pix0136db829c46-1f71-40b6-acba-232a7594e0d05204000053039865802BR5924DAVI MATOS MARQUES SILVA6013S JOSE CAMPOS62070503***63043EDB</textarea><!-- pix:fim -->
+      <div class="cta-doc">
+        <button class="btn btn-escuro" type="button" id="pix-copiar">Copiar <span class="seta" aria-hidden="true">→</span></button>
+        <span class="suave" id="pix-aviso" role="status"></span>
+      </div>
+    </section>
+    <p class="suave">A doação é opcional e não libera nada: o Arara é o mesmo para todo mundo. Obrigado por usar!</p>
+    <!-- GitHub Sponsors (ainda não aprovado): para ativar, tire o hidden e o comentário abaixo.
+    <section class="cartao" aria-labelledby="sponsors" hidden>
+      <h2 id="sponsors">Apoio recorrente</h2>
+      <p><a href="https://github.com/sponsors/davimatosms">Apoiar pelo GitHub Sponsors</a></p>
+    </section>
+    -->
+  </main>
+
+  <footer class="rodape">
+    <div class="wrap rodape-grid">
+      <div>
+        <a class="marca" href="index.html"><span class="pixels" aria-hidden="true"><i></i><i></i><i></i></span>Arara</a>
+        <p class="suave">Ditado por voz em PT-BR, 100% local, para Windows, Mac e Linux (beta).</p>
+      </div>
+      <div>
+        <ul class="rodape-links">
+          <li><a href="https://github.com/davimatosms/Arara-voice">GitHub</a></li>
+          <li><a href="https://github.com/davimatosms/Arara-voice/releases">Releases</a></li>
+          <li><a href="https://github.com/davimatosms/Arara-voice/issues">Contato</a></li>
+          <li><a href="mac.html">Arara no Mac</a></li>
+          <li><a href="politica.html" lang="en">Code signing policy</a></li>
+        </ul>
+        <p class="usos-rodape">Usos: <a href="ditar-no-claude-code.html">Claude Code</a> · <a href="ditar-no-chatgpt.html">ChatGPT</a> · <a href="ditar-no-whatsapp-web.html">WhatsApp Web</a> · <a href="ditar-no-vs-code.html">VS Code</a> · <a href="comparar.html" aria-current="page">Comparar</a></p>
+        <p class="marcas">Marcas e logos pertencem aos respectivos donos.</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

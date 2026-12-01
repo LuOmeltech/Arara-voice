@@ -113,6 +113,10 @@ Módulos `core` (backend: microfone, Whisper, atalho, colar, histórico, dicion�
 Instalador, CI, releases, atualização pelo app e como gerar a mídia deste README:
 [docs/desenvolvimento.md](docs/desenvolvimento.md). Decisões do projeto em [DECISOES.md](DECISOES.md).
 
+## Apoie
+
+O Arara é grátis e continua grátis. Se ele te ajudou, você pode pagar um cafezinho via PIX, de qualquer valor e sem nada em troca: [arara-voice.vercel.app/apoie.html](https://arara-voice.vercel.app/apoie.html).
+
 ## Licença e terceiros
 
 [MIT](LICENSE). Componentes de terceiros (versões, licenças e links em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)):
