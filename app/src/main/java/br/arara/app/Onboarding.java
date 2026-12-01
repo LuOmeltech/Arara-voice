@@ -350,6 +350,7 @@ final class Onboarding extends JPanel implements DictationListener {
                 subtitle.setText(switch (s.model()) {
                     case PRECISO -> "large-v3-turbo: o mais preciso para português. Baixa uma vez só e fica no seu PC.";
                     case EQUILIBRADO -> "small: equilíbrio entre precisão e velocidade. Baixa uma vez só e fica no seu PC.";
+                    case RAPIDO -> "parakeet-tdt-v3: muito rápido e bom em português. Usa mais memória (≈3 GB). Baixa uma vez só.";
                     case LEVE -> "base: o modelo leve, rápido de baixar. Dá para trocar depois, em Configurações.";
                 });
             }
@@ -950,6 +951,7 @@ final class Onboarding extends JPanel implements DictationListener {
             case LEVE -> "148 MB";
             case EQUILIBRADO -> "488 MB";
             case PRECISO -> "874 MB";
+            case RAPIDO -> "670 MB";
         };
     }
 

@@ -229,5 +229,10 @@ class LogicTest {
         org.junit.jupiter.api.Assertions.assertEquals(Settings.Model.EQUILIBRADO, tip.offer());
         cur[0] = cur[0].withModel(Settings.Model.LEVE);
         org.junit.jupiter.api.Assertions.assertNull(tip.offer(), "nunca no Leve");
+        cur[0] = cur[0].withModel(Settings.Model.RAPIDO);
+        org.junit.jupiter.api.Assertions.assertNull(tip.offer(), "nunca no Rápido");
+        org.junit.jupiter.api.Assertions.assertEquals(Settings.Model.EQUILIBRADO, SlowModelTip.lighter(Settings.Model.PRECISO));
+        org.junit.jupiter.api.Assertions.assertEquals("Rápido", SlowModelTip.name(Settings.Model.RAPIDO));
+        org.junit.jupiter.api.Assertions.assertEquals("parakeet-tdt-v3", Ui.modelName(Settings.Model.RAPIDO));
     }
 }

@@ -15,7 +15,7 @@ import javax.swing.JWindow;
 import javax.swing.Timer;
 import javax.swing.SwingUtilities;
 
-/** Dica gentil depois de um ditado em que o modelo ficou atrás da fala: no máximo 1x por sessão por modelo, nunca no Leve. */
+/** Dica gentil depois de um ditado em que o modelo ficou atrás da fala: no máximo 1x por sessão por modelo, nunca no Leve nem no Rápido. */
 final class SlowModelTip implements DictationListener {
     private final SettingsStore settings;
     private final Set<Model> shown = EnumSet.noneOf(Model.class);
@@ -29,12 +29,17 @@ final class SlowModelTip implements DictationListener {
             case LEVE -> "Leve";
             case EQUILIBRADO -> "Equilibrado";
             case PRECISO -> "Preciso";
+            case RAPIDO -> "Rápido";
         };
     }
 
-    /** O modelo logo abaixo, ou null no Leve. */
+    /** O modelo logo abaixo, ou null no Leve e no Rápido (que já são os mais rápidos). */
     static Model lighter(Model m) {
-        return m.ordinal() == 0 ? null : Model.values()[m.ordinal() - 1];
+        return switch (m) {
+            case LEVE, RAPIDO -> null;
+            case EQUILIBRADO -> Model.LEVE;
+            case PRECISO -> Model.EQUILIBRADO;
+        };
     }
 
     static String message(Model m) {

@@ -5,7 +5,7 @@ package br.arara.core;
  *
  * @param hotkey      atalho no formato "Ctrl+Shift+Space" ou "Mouse4"
  * @param startWithWindows abrir com o sistema (no macOS, "Abrir ao iniciar sessão"); nome mantido pelo config.json
- * @param model       LEVE (base), EQUILIBRADO (small) ou PRECISO (large-v3-turbo)
+ * @param model       LEVE (base), EQUILIBRADO (small), PRECISO (large-v3-turbo) ou RAPIDO (Parakeet TDT v3, não é Whisper)
  * @param accel       CPU ou VULKAN
  * @param microphone  nome do mixer do javax.sound, ou null para o padrão do sistema
  * @param checkUpdates consultar o versao.json do site ao abrir e a cada 24 h ("Verificar atualizações")
@@ -49,7 +49,7 @@ public record Settings(
     /** Teclas do colar no Linux: terminais só colam com Ctrl+Shift+V (lá o Ctrl+V é outra coisa). Fora do Linux não é usado. */
     public enum PasteKeys { CTRL_V, CTRL_SHIFT_V }
 
-    public enum Model { LEVE, EQUILIBRADO, PRECISO }
+    public enum Model { LEVE, EQUILIBRADO, PRECISO, RAPIDO }
 
     public enum Sound { ARARA, PIXEL, SUAVE }
 

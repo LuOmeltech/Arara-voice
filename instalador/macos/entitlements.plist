@@ -6,7 +6,7 @@
     <!-- JIT da JVM -->
     <key>com.apple.security.cs.allow-jit</key><true/>
     <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
-    <!-- whisper-jni e JNativeHook extraem as .dylib dos jars para uma pasta temporária e as carregam -->
+    <!-- whisper-jni, sherpa-onnx e JNativeHook extraem as .dylib dos jars para uma pasta temporária e as carregam -->
     <key>com.apple.security.cs.disable-library-validation</key><true/>
     <!-- microfone (o texto do pedido está no Info.plist: NSMicrophoneUsageDescription) -->
     <key>com.apple.security.device.audio-input</key><true/>

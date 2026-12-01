@@ -96,12 +96,19 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
         private final WhisperTranscriber light;
         private final Path modelsDir;
         private final Supplier<Settings.Model> chosen;
+        private final ParakeetTranscriber parakeet; // null sem o modelo Rápido
         private long retryAt; // depois de falhar o download, espera antes de tentar de novo
 
         Preview(Path modelsDir, Supplier<Settings.Model> chosen) {
+            this(modelsDir, chosen, null);
+        }
+
+        /** Com o Rápido escolhido, a prévia usa o próprio Parakeet (já é rápido): sem segundo Whisper na memória. */
+        Preview(Path modelsDir, Supplier<Settings.Model> chosen, ParakeetTranscriber parakeet) {
+            this.parakeet = parakeet;
             // Se o usuário escolhe o LEVE no meio do download da prévia, o modelo "some" (null): o download para e
             // deixa o .part para o transcritor principal continuar, sem dois escrevendo no mesmo arquivo.
-            this.light = new WhisperTranscriber(modelsDir, () -> chosen.get() == Settings.Model.LEVE ? null : Settings.Model.LEVE,
+            this.light = new WhisperTranscriber(modelsDir, () -> isLightOrFast(chosen.get()) ? null : Settings.Model.LEVE,
                     PREVIEW_THREADS);
             this.modelsDir = modelsDir;
             this.chosen = chosen;
@@ -114,7 +121,12 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
 
         @Override
         public synchronized String transcribe(short[] pcm16k, String previous) {
-            if (chosen.get() == Settings.Model.LEVE) return null; // o próprio modelo escolhido já é rápido
+            Settings.Model now = chosen.get();
+            if (now == Settings.Model.RAPIDO) {
+                light.close(); // sem o LEVE na memória
+                return parakeet == null ? null : parakeet.tryTranscribe(pcm16k);
+            }
+            if (now == Settings.Model.LEVE) return null; // o próprio modelo escolhido já é rápido
             if (light.loaded == null) {
                 if (System.nanoTime() < retryAt) return null;
                 boolean have = Files.exists(modelsDir.resolve(fileName(Settings.Model.LEVE)));
@@ -136,11 +148,16 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
         }
     }
 
+    private static boolean isLightOrFast(Settings.Model m) {
+        return m == Settings.Model.LEVE || m == Settings.Model.RAPIDO;
+    }
+
     private static String fileName(Settings.Model m) {
         return switch (m) {
             case LEVE -> "ggml-base.bin";
             case EQUILIBRADO -> "ggml-small.bin";
             case PRECISO -> "ggml-large-v3-turbo-q8_0.bin";
+            case RAPIDO -> throw new IllegalArgumentException("o modelo Rápido não é Whisper");
         };
     }
 
@@ -195,6 +212,7 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
             case LEVE -> "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe";
             case EQUILIBRADO -> "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b";
             case PRECISO -> "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1";
+            case RAPIDO -> throw new IllegalArgumentException("o modelo Rápido não é Whisper");
         };
     }
 
@@ -202,6 +220,7 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
     synchronized void prepare(AraraCore.DownloadProgress progress) throws IOException {
         for (;;) {
             Settings.Model m = model.get();
+            if (m == Settings.Model.RAPIDO) return; // quem carrega é o ParakeetTranscriber (ver ModelRouter)
             Path file = fileFor(m);
             if (m == loaded && file.equals(loadedFile)) return;
             // Trocou de modelo no meio do download: o .part fica para continuar depois e o novo modelo é baixado já.

@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import javax.sound.sampled.LineUnavailableException;
 
 /** Ponto de entrada do backend para o app: liga armazenamento, microfone, motor e atalho global. */
@@ -131,9 +132,14 @@ public final class AraraCore implements AutoCloseable {
      */
     public static AraraCore start(Path dataDir) {
         Path models = dataDir.resolve("models");
-        return create(dataDir, s -> new WhisperTranscriber(models, () -> s.load().model())
-                        .gpu(() -> Gpu.enabled(s.load()), dataDir.resolve(Gpu.MARKER)),
-                s -> new WhisperTranscriber.Preview(models, () -> s.load().model()));
+        // Os dois motores nascem juntos, mas só o do modelo escolhido carrega (ver ModelRouter).
+        ParakeetTranscriber[] parakeet = new ParakeetTranscriber[1];
+        return create(dataDir, s -> {
+            Supplier<Settings.Model> model = () -> s.load().model();
+            parakeet[0] = new ParakeetTranscriber(models, model);
+            return new ModelRouter(new WhisperTranscriber(models, model)
+                    .gpu(() -> Gpu.enabled(s.load()), dataDir.resolve(Gpu.MARKER)), parakeet[0], model);
+        }, s -> new WhisperTranscriber.Preview(models, () -> s.load().model(), parakeet[0]));
     }
 
     /** @throws IllegalStateException se não der para registrar o atalho global */
@@ -164,6 +170,7 @@ public final class AraraCore implements AutoCloseable {
                 new Microphone(() -> settings.load().microphone()),
                 new ClipboardPaster(() -> settings.load().pasteKeys() == Settings.PasteKeys.CTRL_SHIFT_V), preview);
         engine.setSoundSettings(settings);
+        engine.setLatencyLog(() -> settings.load().model().name());
         engine.setPasteWarning(FocusProbe.withTimeout(FocusProbe.system(), 400), settings);
         if (shortcut != null) engine.addListener(shortcut.listener(settings));
         GlobalHotkey hotkey = null;
@@ -248,7 +255,8 @@ public final class AraraCore implements AutoCloseable {
      * Se a internet cair, lança IOException e a próxima chamada continua do ponto onde parou.
      */
     public void prepareModel(DownloadProgress progress) throws IOException {
-        if (transcriber instanceof WhisperTranscriber w) w.prepare(progress);
+        if (transcriber instanceof ModelRouter r) r.prepare(progress);
+        else if (transcriber instanceof WhisperTranscriber w) w.prepare(progress);
     }
 
     public DictationEngine engine() {
@@ -273,7 +281,8 @@ public final class AraraCore implements AutoCloseable {
         engine.close();
         if (shortcut != null) shortcut.close(); // solta o Esc
         if (keyboard != null) keyboard.close();
-        if (transcriber instanceof WhisperTranscriber w) w.close(); // espera a transcrição em andamento
+        if (transcriber instanceof ModelRouter r) r.close(); // espera a transcrição em andamento
+        else if (transcriber instanceof WhisperTranscriber w) w.close();
         if (preview instanceof WhisperTranscriber.Preview p) p.close();
     }
 }

@@ -293,6 +293,7 @@ final class Ui {
             case LEVE -> "base";
             case EQUILIBRADO -> "small";
             case PRECISO -> "large-v3-turbo";
+            case RAPIDO -> "parakeet-tdt-v3";
         };
     }
 

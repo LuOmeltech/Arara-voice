@@ -120,8 +120,8 @@ final class SettingsPage extends MainView.Page {
         Settings.Model[] models = Settings.Model.values();
         Settings.Accel[] accels = Settings.Accel.values();
         JComponent micRow = row("Microfone", "16 kHz, mono.", mic);
-        JComponent modelRow = row("Modelo", "Mais preciso usa mais memória e demora um pouco mais.",
-                Ui.segmented(new String[] {"Leve", "Equilibrado", "Preciso"}, s.model().ordinal(), "Modelo",
+        JComponent modelRow = row("Modelo", "Mais preciso usa mais memória e demora mais. O Rápido (Parakeet) cola quase na hora e usa ≈3 GB.",
+                Ui.segmented(new String[] {"Leve", "Equilibrado", "Preciso", "Rápido"}, s.model().ordinal(), "Modelo",
                         i -> update(x -> x.withModel(models[i]))));
         JComponent accelRow = Ui.MAC
                 ? row("Aceleração", "A GPU (Metal) acelera o ditado. Se travar, use só o processador.",

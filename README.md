@@ -121,6 +121,8 @@ Instalador, CI, releases, atualização pelo app e como gerar a mídia deste REA
 - whisper-jni 1.7.1: Apache-2.0, com whisper.cpp e ggml sob MIT.
 - FlatLaf e FlatLaf Extras 3.8: Apache-2.0. JSVG 2.2.0: MIT.
 - Modelos Whisper (OpenAI, convertidos por ggerganov/whisper.cpp): MIT, baixados na primeira execução.
+- sherpa-onnx 2.0.3 (roda o modelo Rápido, com ONNX Runtime): Apache-2.0 (ONNX Runtime: MIT).
+- Modelo Rápido: Parakeet TDT 0.6B v3 (NVIDIA, em ONNX int8 pelo sherpa-onnx): CC-BY-4.0, baixado na primeira vez que for escolhido.
 - OpenJDK 21 (runtime do instalador): GPL-2.0 com Classpath Exception.
 - Fontes Nunito Sans, Anton e JetBrains Mono: SIL OFL-1.1.
 - Ícones Lucide: ISC. Logos do site (Lobe Icons): MIT; as marcas pertencem aos donos.
