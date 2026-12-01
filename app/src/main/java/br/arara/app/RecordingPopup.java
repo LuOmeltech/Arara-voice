@@ -281,18 +281,52 @@ final class RecordingPopup implements DictationListener {
         win.setAutoRequestFocus(false);
         win.setAlwaysOnTop(true);
         GraphicsDevice screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
-        // No Windows o setShape deixa os cantos serrilhados (sem antialiasing) e a janela translúcida não pisca lá.
-        boolean windows = System.getProperty("os.name", "").startsWith("Windows");
-        if (!macaw && !windows && screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSPARENT)) {
-            win.setShape(new java.awt.geom.RoundRectangle2D.Double(0, 0, w, h, 32, 32));
-            win.setBackground(Theme.SURFACE); // o cartão desenha w-1 x h-1; a faixa de 1 px restante fica da cor dele
-        } else if (screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
+        if (!macaw) styleCard(win, w, h);
+        else if (screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
             win.setBackground(new Color(0, 0, 0, 0));
         }
         win.getRootPane().setOpaque(false);
         if (macaw) mascotWindow = win;
         else cardWindow = win;
         return win;
+    }
+
+    /**
+     * Janela sem foco, sempre por cima, do cartão de {@code w x h} (também usada pelo aviso "Não colou"). Cantos
+     * arredondados via setShape; no Windows o setShape deixa os cantos serrilhados (sem antialiasing) e a janela
+     * translúcida não pisca lá.
+     */
+    static JWindow newCardWindow(int w, int h) {
+        JWindow win = new JWindow();
+        win.setType(Window.Type.POPUP);
+        win.setFocusableWindowState(false);
+        win.setAutoRequestFocus(false);
+        win.setAlwaysOnTop(true);
+        styleCard(win, w, h);
+        win.getRootPane().setOpaque(false);
+        return win;
+    }
+
+    private static void styleCard(JWindow win, int w, int h) {
+        GraphicsDevice screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+        boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+        if (!windows && screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSPARENT)) {
+            win.setShape(new java.awt.geom.RoundRectangle2D.Double(0, 0, w, h, 32, 32));
+            win.setBackground(Theme.SURFACE); // o cartão desenha w-1 x h-1; a faixa de 1 px restante fica da cor dele
+        } else if (screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
+            win.setBackground(new Color(0, 0, 0, 0));
+        }
+    }
+
+    /** Canto do cartão na tela: centralizado, 40 px acima do fim da área útil. */
+    static void placeCard(JWindow win, int w, int h) {
+        Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        win.setLocation(area.x + (area.width - w) / 2, area.y + area.height - h - 40);
+    }
+
+    @Override
+    public void onPasteMissed(String text) {
+        hideNow(); // o aviso "Não colou" ocupa o mesmo lugar: sem "Colado!" por baixo
     }
 
     /**

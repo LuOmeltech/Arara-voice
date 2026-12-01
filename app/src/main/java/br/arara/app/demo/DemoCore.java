@@ -34,7 +34,12 @@ public final class DemoCore {
     private final History history = new History();
     private final Dictionary dictionary = new Dictionary();
     private final SettingsMemory settings = new SettingsMemory();
-    private final Engine engine = new Engine(history, dictionary);
+    private final Engine engine;
+
+    public DemoCore() { this(false); }
+
+    /** missPaste: todo ditado termina no aviso "Não colou" (para ver o pop-up com {@code --demo --naocolou}). */
+    public DemoCore(boolean missPaste) { engine = new Engine(history, dictionary, missPaste); }
 
     public DictationEngine engine() { return engine; }
     public HistoryStore history() { return history; }
@@ -117,7 +122,10 @@ public final class DemoCore {
         private ScheduledFuture<?> mic, partial;
         private int phrase;
 
-        Engine(History history, Dictionary dictionary) {
+        private final boolean missPaste;
+
+        Engine(History history, Dictionary dictionary, boolean missPaste) {
+            this.missPaste = missPaste;
             this.history = history;
             this.dictionary = dictionary;
         }
@@ -187,6 +195,7 @@ public final class DemoCore {
                 synchronized (this) {
                     set(DictationState.PASTED);
                 }
+                if (missPaste) for (DictationListener l : listeners) l.onPasteMissed(entry.texto());
                 thread.schedule(() -> {
                     synchronized (this) {
                         if (state == DictationState.PASTED) set(DictationState.IDLE);

@@ -806,6 +806,45 @@ class ScreenshotTest {
         }
     }
 
+    /** Aviso "Não colou": aberto, "Copiado!" e texto longo (rola), num tema escuro e num claro. */
+    @Test
+    void desenhaNaoColou() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "precisa de ambiente gráfico (o CI no Windows tem)");
+        String dir = "nao-colou/";
+        new File(DIR, dir).mkdirs();
+        String curto = "Oi, pessoal! A reunião de hoje foi remarcada para as 15h.";
+        String longo = "Oi, pessoal! Só passando para avisar que a reunião de amanhã foi remarcada para as 15h, na sala azul. "
+                + "Quem não puder ir me avisa até o fim do dia, combinado? Levem as anotações do mês e o relatório de "
+                + "vendas atualizado, por favor. Depois a gente fecha o planejamento do próximo trimestre.";
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            DemoCore core = new DemoCore();
+            try {
+                for (boolean light : new boolean[] {false, true}) {
+                    Theme.apply(light ? Settings.Macaw.AZUL : Settings.Macaw.CANINDE, light);
+                    String id = light ? "claro" : "escuro";
+                    NotPastedPopup p = new NotPastedPopup(core.settings());
+                    long[] t = {0};
+                    p.clock = () -> t[0];
+                    p.copier = x -> { };
+                    p.windowed = false;
+                    JFrame f = offscreen(p.view(), NotPastedPopup.WIDTH, NotPastedPopup.HEIGHT);
+                    p.show(curto);
+                    t[0] += 1600;
+                    p.tick(t[0]);
+                    write(paint(f, p.view()), dir + "1-aberto-" + id);
+                    p.copy();
+                    write(paint(f, p.view()), dir + "2-copiado-" + id);
+                    p.show(longo);
+                    f.validate();
+                    write(paint(f, p.view()), dir + "3-texto-longo-" + id);
+                }
+            } finally {
+                Theme.apply(Settings.Macaw.CANINDE, false);
+            }
+        });
+    }
+
     /** Pop-up com "faltam ~X s" (com e sem texto ao vivo) e a dica de modelo lento. */
     @Test
     void desenhaFilaLenta() throws Exception {

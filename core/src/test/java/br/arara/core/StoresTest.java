@@ -109,7 +109,7 @@ class StoresTest {
 
         Settings s = new Settings("Mouse4", Settings.Model.LEVE, Settings.Accel.VULKAN, "Microfone \"USB\"",
                 false, true, false, false, "0.3.0", Settings.Macaw.LEAR, true, true, true, false, Settings.Sound.PIXEL, 80, Settings.SoundLength.LONGA,
-                Settings.PopupStyle.ARARA, false, Settings.PasteKeys.CTRL_V);
+                Settings.PopupStyle.ARARA, false, Settings.PasteKeys.CTRL_V, false);
         new JsonSettingsStore(file).save(s);
         assertEquals(s, new JsonSettingsStore(file).load());
 
@@ -118,6 +118,7 @@ class StoresTest {
         assertEquals("Ctrl+Shift+K", partial.hotkey());
         assertEquals(Settings.defaults().model(), partial.model());
         assertTrue(partial.checkUpdates(), "config.json antigo, sem o campo: verificar atualizações ligado");
+        assertTrue(partial.warnNoPaste(), "config.json antigo, sem o campo: avisar quando não colar ligado");
 
         Files.writeString(file, "lixo");
         assertEquals(Settings.defaults(), new JsonSettingsStore(file).load());
@@ -183,5 +184,20 @@ class StoresTest {
         assertEquals(Settings.Macaw.MARACANA, back.macaw());
         assertTrue(back.lightMode());
         assertFalse(back.startWithWindows(), "os campos antigos continuam");
+    }
+
+    @Test
+    void warnNoPasteDefaultsOnAndSurvivesRoundTrip() throws Exception {
+        Path file = dir.resolve("config.json");
+        assertTrue(Settings.defaults().warnNoPaste());
+        Files.writeString(file, "{\"hotkey\":\"Ctrl+Shift+Space\",\"warnNoPaste\":\"talvez\"}");
+        assertTrue(new JsonSettingsStore(file).load().warnNoPaste(), "valor inválido = padrão (ligado)");
+
+        new JsonSettingsStore(file).save(Settings.defaults().withWarnNoPaste(false).withHotkey("Mouse4"));
+        Settings back = new JsonSettingsStore(file).load();
+        assertFalse(back.warnNoPaste());
+        assertEquals("Mouse4", back.hotkey(), "os outros with mantêm a chave");
+        assertFalse(back.withModel(Settings.Model.LEVE).warnNoPaste());
+        assertTrue(back.withWarnNoPaste(true).warnNoPaste());
     }
 }

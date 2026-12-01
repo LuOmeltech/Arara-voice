@@ -40,7 +40,7 @@ import java.util.Optional;
 
 /**
  * Abre o app. Com {@code --demo}, usa dados falsos em memória em vez do backend real; com {@code --demo --primeira-execucao},
- * mostra a primeira execução com um download de mentira; com {@code --demo --atualizacao}, avisa de uma versão de mentira.
+ * mostra a primeira execução com um download de mentira; com {@code --demo --atualizacao}, avisa de uma versão de mentira; com {@code --demo --naocolou}, todo ditado cai no aviso "Não colou".
  */
 public final class Main {
     /** Lock de cópia única; campo estático para não ser coletado enquanto o app roda. */
@@ -97,7 +97,7 @@ public final class Main {
             SettingsStore settings;
             AraraCore real = null;
             if (demo) {
-                DemoCore core = new DemoCore();
+                DemoCore core = new DemoCore(List.of(args).contains("--naocolou"));
                 engine = core.engine();
                 history = core.history();
                 dictionary = core.dictionary();
@@ -143,6 +143,7 @@ public final class Main {
             RecordingPopup popup = new RecordingPopup(settings);
             engine.addListener(Ui.onEdt(view));
             engine.addListener(Ui.onEdt(popup));
+            engine.addListener(Ui.onEdt(new NotPastedPopup(settings)));
             engine.addListener(new SlowModelTip(settings));
             Thread motion = new Thread(() -> popup.live.reduceMotion = Ui.reducedMotion(), "arara-movimento");
             motion.setDaemon(true);

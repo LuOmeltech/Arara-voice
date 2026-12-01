@@ -81,6 +81,9 @@ final class SettingsPage extends MainView.Page {
                         Ui.toggle(s.startWithWindows(), Ui.STARTUP, on -> update(x -> x.withStartWithWindows(on)))),
                 row("Mostrar a arara ao ditar", "Pop-up pequeno que não rouba o foco da janela.",
                         Ui.toggle(s.showPopup(), "Mostrar a arara ao ditar", on -> update(x -> x.withShowPopup(on)))),
+                row("Avisar quando não der para colar",
+                        "Se nenhum campo de texto estiver selecionado, mostra o ditado para você copiar.",
+                        Ui.toggle(s.warnNoPaste(), "Avisar quando não der para colar", on -> update(x -> x.withWarnNoPaste(on)))),
                 row("Estilo do pop-up", "Só a arara: sem fundo, no canto da tela, voando enquanto transcreve.",
                         Ui.segmented(new String[] {"Completo", "Só a arara"}, s.popupStyle().ordinal(), "Estilo do pop-up",
                                 i -> update(x -> x.withPopupStyle(Settings.PopupStyle.values()[i]))))));

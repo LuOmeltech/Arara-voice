@@ -164,6 +164,7 @@ public final class AraraCore implements AutoCloseable {
                 new Microphone(() -> settings.load().microphone()),
                 new ClipboardPaster(() -> settings.load().pasteKeys() == Settings.PasteKeys.CTRL_SHIFT_V), preview);
         engine.setSoundSettings(settings);
+        engine.setPasteWarning(FocusProbe.withTimeout(FocusProbe.system(), 400), settings);
         if (shortcut != null) engine.addListener(shortcut.listener(settings));
         GlobalHotkey hotkey = null;
         LinuxEvdev keyboard = null;

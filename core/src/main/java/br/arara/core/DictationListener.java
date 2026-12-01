@@ -34,6 +34,12 @@ public interface DictationListener {
     /** Transcrição pronta e já salva no histórico. */
     default void onResult(HistoryEntry entry) {}
 
+    /**
+     * Depois de colar: não havia campo de texto em foco (o colar não teria onde cair) e a chave "Avisar quando não
+     * der para colar" está ligada. Traz o texto inteiro do ditado, para a pessoa copiar. Já está no histórico.
+     */
+    default void onPasteMissed(String text) {}
+
     /** Mensagem curta em PT-BR para mostrar ao usuário. */
     default void onError(String message) {}
 }

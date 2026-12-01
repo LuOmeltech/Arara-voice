@@ -79,6 +79,8 @@ final class DefaultDictationEngine implements DictationEngine {
     // Som de início: o microfone abre ao mesmo tempo, então zera o áudio dele (duração + folga da saída de áudio)
     // em vez de bloquear o motor esperando o som acabar. Som de fim toca depois do mic.stop(): nada a descartar.
     private static final int SOUND_MARGIN_MS = 60;
+    private FocusProbe focusProbe; // null: sem aviso de "não colou" (testes)
+    private SettingsStore warnSettings;
     private SettingsStore soundSettings; // null: sem som (testes)
     private int skip; // amostras de 16 kHz a descartar no começo
     private DictationState state = DictationState.IDLE;
@@ -213,6 +215,24 @@ final class DefaultDictationEngine implements DictationEngine {
 
     void setSoundSettings(SettingsStore store) {
         soundSettings = store;
+    }
+
+    /** Liga o aviso "Não colou": a consulta roda antes de colar, se a chave estiver ligada. Sem isto (testes), nada muda. */
+    void setPasteWarning(FocusProbe probe, SettingsStore store) {
+        focusProbe = probe;
+        warnSettings = store;
+    }
+
+    /** Só NO avisa (e só com a chave ligada); YES, UNKNOWN ou qualquer falha da consulta colam como sempre. */
+    private boolean pasteWillMiss() {
+        FocusProbe probe = focusProbe;
+        SettingsStore store = warnSettings;
+        try {
+            return probe != null && store != null && store.load().warnNoPaste()
+                    && probe.focusedTextInput() == FocusProbe.Result.NO;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private void sound(boolean start) {
@@ -539,6 +559,7 @@ final class DefaultDictationEngine implements DictationEngine {
         } catch (RuntimeException e) {
             saved = false; // cola mesmo assim, senão o texto se perde
         }
+        boolean missed = pasteWillMiss(); // o ditado cola do mesmo jeito: se o NO estiver errado, nada se perde
         try {
             paster.paste(text);
         } catch (LinuxPaste.CopiedOnly e) {
@@ -550,6 +571,7 @@ final class DefaultDictationEngine implements DictationEngine {
         }
         if (saved) {
             setState(DictationState.PASTED);
+            if (missed) for (DictationListener l : listeners) l.onPasteMissed(text);
             if (t.slow) for (DictationListener l : listeners) l.onSlowModel();
         } else fail("Não consegui salvar no histórico.");
     }

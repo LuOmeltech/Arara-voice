@@ -336,6 +336,7 @@ final class Ui {
             }
             public void onResult(HistoryEntry e) { SwingUtilities.invokeLater(() -> l.onResult(e)); }
             public void onError(String msg) { SwingUtilities.invokeLater(() -> l.onError(msg)); }
+            public void onPasteMissed(String text) { SwingUtilities.invokeLater(() -> l.onPasteMissed(text)); }
         };
     }
 

@@ -747,4 +747,59 @@ class DefaultDictationEngineTest {
         assertEquals(8, DefaultDictationEngine.estimate(10 * Vad.RATE, 4, 5), 1e-9); // 10 s pendentes x RTF 0,8
         assertEquals(0, DefaultDictationEngine.estimate(0, 4, 5), 1e-9);
     }
+
+    /** Fala, para e espera o ditado terminar (PASTED) com a prova de foco e a chave dadas. */
+    private List<String> missedFor(FocusProbe.Result result, boolean warn) throws Exception {
+        java.util.concurrent.BlockingQueue<String> missed = new java.util.concurrent.LinkedBlockingQueue<>();
+        List<String> pasted = new ArrayList<>();
+        DefaultDictationEngine e = engine(new FakeTranscriber("oi"), pasted::add);
+        e.addListener(new DictationListener() {
+            @Override
+            public void onPasteMissed(String text) {
+                missed.add(text);
+            }
+        });
+        SettingsStore store = new JsonSettingsStore(dir.resolve("config.json"));
+        store.save(Settings.defaults().withWarnNoPaste(warn));
+        e.setPasteWarning(() -> result, store);
+        e.toggle();
+        for (int i = 0; i < 5; i++) mic.push(VadTest.SPEECH);
+        e.toggle();
+        assertEquals(DictationState.LISTENING, next());
+        assertEquals(DictationState.TRANSCRIBING, next());
+        assertEquals(DictationState.PASTED, next());
+        assertEquals(List.of("oi"), pasted, "cola sempre, com ou sem aviso");
+        // o aviso sai logo depois do PASTED, na mesma thread do motor: espera um pouco antes de conferir
+        String first = missed.poll(warn && result == FocusProbe.Result.NO ? 5000 : 300, TimeUnit.MILLISECONDS);
+        return first == null ? List.of() : List.of(first);
+    }
+
+    @Test
+    void pasteMissedOnlyWhenProbeSaysNoAndSettingIsOn() throws Exception {
+        assertEquals(List.of("oi"), missedFor(FocusProbe.Result.NO, true));
+    }
+
+    @Test
+    void pasteMissedStaysSilentForYesUnknownAndSwitchedOff() throws Exception {
+        assertEquals(List.of(), missedFor(FocusProbe.Result.YES, true));
+        assertEquals(List.of(), missedFor(FocusProbe.Result.UNKNOWN, true));
+        assertEquals(List.of(), missedFor(FocusProbe.Result.NO, false));
+    }
+
+    @Test
+    void slowOrFailingProbeBecomesUnknown() {
+        FocusProbe slow = FocusProbe.withTimeout(() -> {
+            try {
+                Thread.sleep(2000);
+            } catch (InterruptedException ignored) {
+            }
+            return FocusProbe.Result.NO;
+        }, 50);
+        assertEquals(FocusProbe.Result.UNKNOWN, slow.focusedTextInput());
+        FocusProbe broken = FocusProbe.withTimeout(() -> {
+            throw new IllegalStateException("sem permissão");
+        }, 500);
+        assertEquals(FocusProbe.Result.UNKNOWN, broken.focusedTextInput());
+        assertEquals(FocusProbe.Result.NO, FocusProbe.withTimeout(() -> FocusProbe.Result.NO, 500).focusedTextInput());
+    }
 }

@@ -2,6 +2,7 @@
 dependencies {
     implementation 'com.github.kwhat:jnativehook:2.2.2'
     implementation 'io.github.givimad:whisper-jni:1.7.1'
+    implementation 'net.java.dev.jna:jna:5.17.0' // detecção de campo de texto em foco (Accessibility no Mac, User32 no Windows)
 }
 
 // Teste ponta a ponta com hardware real (microfone, alto-falante, Notepad). Fora do `build`/`check`: rode à mão.
