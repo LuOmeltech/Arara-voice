@@ -65,6 +65,29 @@ guardado: só o texto, em `reunioes/` na pasta de dados.
 - O áudio do sistema e o calendário são feitos pelo `arara-mac` (fonte em `instalador/macos/arara-mac.swift`), que vai
   dentro do `Arara.app`.
 
+### Validar no seu Mac (a parte nativa ainda não foi testada em hardware)
+
+O `arara-mac` usa o ScreenCaptureKit e o EventKit, que só existem no macOS e não dá para compilar nem rodar no
+ambiente onde o código foi escrito. Antes de confiar nas reuniões, rode o roteiro abaixo num Mac com Xcode:
+
+```sh
+sh instalador/macos/validar-mac.sh
+```
+
+Ele compila o `arara-mac`, imprime os eventos do calendário em JSON e grava 5 s de áudio do sistema, dizendo quantos
+bytes capturou. O que esperar:
+
+1. **Compilou** sem erro de Swift. Se o `swiftc` reclamar de alguma API (ScreenCaptureKit/EventKit mudam entre
+   versões do SDK), anote a linha: é o ponto mais provável de ajuste.
+2. **Calendário**: um JSON com o evento em andamento e os participantes. Na 1ª vez o macOS pede a permissão de
+   Calendários.
+3. **Áudio**: "capturou N bytes" com N > 0, enquanto toca um vídeo. Na 1ª vez pede "Gravação de Tela e Áudio do
+   Sistema"; permita, reabra e rode de novo (a permissão só vale no próximo processo).
+
+Depois, o teste de verdade: abra o app, entre numa chamada, grave uma reunião curta e confira se as falas saem com o
+nome certo. Se algo falhar, me mande a saída do script — ou, melhor, conecte o Mac pelo Remote Control do app do
+Claude (Ajustes › Claude Code › Remote Control) para eu compilar e corrigir o Swift direto.
+
 ## Atalho
 
 O padrão é **Ctrl+Shift+Espaço**, igual ao Windows. No macOS ele não é atalho do sistema e não digita
