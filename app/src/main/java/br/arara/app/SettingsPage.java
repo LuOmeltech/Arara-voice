@@ -134,6 +134,12 @@ final class SettingsPage extends MainView.Page {
         content.add(section("Voz e captura", Ui.MAC ? "Microfone, modelo e aceleração." : "Microfone, modelo e velocidade.",
                 micRow, modelRow, accelRow));
 
+        content.add(section("Texto", "O que o Arara faz com o texto antes de colar.",
+                row("Limpar vícios de fala",
+                        "Tira gaguejos (\"eu eu quero\") e sons de hesitação (\"ãã\", \"hmm\"). Local, por regras simples; não reescreve o que você disse.",
+                        Ui.toggle(s.cleanup() == Settings.Cleanup.BASICA, "Limpar vícios de fala",
+                                on -> update(x -> x.withCleanup(on ? Settings.Cleanup.BASICA : Settings.Cleanup.NENHUMA))))));
+
         content.add(soundSection(s));
 
         if (AraraCore.LINUX) {

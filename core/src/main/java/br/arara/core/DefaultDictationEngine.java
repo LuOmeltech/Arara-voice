@@ -554,6 +554,8 @@ final class DefaultDictationEngine implements DictationEngine {
         try {
             if (t.failed) throw new IllegalStateException("trecho falhou");
             text = dictionary.apply(t.text.toString());
+            // Tira os vícios de fala (se ligado nas configurações) só do texto final: a prévia ao vivo segue literal.
+            if (soundSettings != null) text = SpeechCleaner.clean(text, soundSettings.load().cleanup());
         } catch (RuntimeException e) {
             fail("Falha ao transcrever o áudio.");
             return;
