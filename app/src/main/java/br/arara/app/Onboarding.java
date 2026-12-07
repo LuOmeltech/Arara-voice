@@ -201,7 +201,9 @@ final class Onboarding extends JPanel implements DictationListener {
         super(null);
         this.linux = linux;
         boolean extra = linux != null && linux.wayland(), paste = extra && linux.gnome();
-        order = paste ? new int[] {WELCOME, MODEL, MIC, HOTKEY, LINUXKEY, PASTE, DICTATION, READY}
+        // GNOME: o Arara já criou o atalho do sistema, então o passo de criar à mão sai.
+        order = paste && AraraCore.systemShortcut() ? new int[] {WELCOME, MODEL, MIC, HOTKEY, PASTE, DICTATION, READY}
+                : paste ? new int[] {WELCOME, MODEL, MIC, HOTKEY, LINUXKEY, PASTE, DICTATION, READY}
                 : extra ? new int[] {WELCOME, MODEL, MIC, HOTKEY, LINUXKEY, DICTATION, READY} : new int[] {0, 1, 2, 3, 4, 5};
         names = new String[order.length];
         for (int i = 0; i < order.length; i++) {
@@ -348,6 +350,7 @@ final class Onboarding extends JPanel implements DictationListener {
                 subtitle.setText(switch (s.model()) {
                     case PRECISO -> "large-v3-turbo: o mais preciso para português. Baixa uma vez só e fica no seu PC.";
                     case EQUILIBRADO -> "small: equilíbrio entre precisão e velocidade. Baixa uma vez só e fica no seu PC.";
+                    case RAPIDO -> "parakeet-tdt-v3: muito rápido e bom em português. Usa mais memória (≈3 GB). Baixa uma vez só.";
                     case LEVE -> "base: o modelo leve, rápido de baixar. Dá para trocar depois, em Configurações.";
                 });
             }
@@ -947,7 +950,8 @@ final class Onboarding extends JPanel implements DictationListener {
         return switch (m) {
             case LEVE -> "148 MB";
             case EQUILIBRADO -> "488 MB";
-            case PRECISO -> "574 MB";
+            case PRECISO -> "874 MB";
+            case RAPIDO -> "670 MB";
         };
     }
 

@@ -4,6 +4,7 @@ dependencies {
     implementation project(':core')
     implementation 'com.formdev:flatlaf:3.8'
     implementation 'com.formdev:flatlaf-extras:3.8'
+    implementation 'net.java.dev.jna:jna:5.17.0' // macOS: tirar o app do Dock com a janela fechada (MacDock)
 }
 application { mainClass = 'br.arara.app.Main' }
 
@@ -85,23 +86,34 @@ tasks.register('macHelper', Exec) {
 
 tasks.register('macApp', Exec) {
     group = 'distribution'
-    description = 'Gera app/build/jpackage-mac/Arara.app: versão e pedidos de permissão no Info.plist, arara-mac, assinatura ad-hoc.'
+    description = 'Gera app/build/jpackage-mac/Arara.app: versão e pedidos de permissão no Info.plist, arara-mac, assinatura.'
     dependsOn 'macAppImage', 'macHelper'
     def app = macDir.get().file('Arara.app').asFile
+    // Identidade estável para desenvolvimento local (instalador/macos/criar_cert_local.sh, ver docs/macos.md).
+    // Com ela a permissão de Acessibilidade sobrevive a rebuilds; sem ela, cai no ad-hoc de sempre.
+    def identidade = findProperty('assinaturaMac') ?: 'Arara Dev Local'
     commandLine 'sh', '-eu', '-c', '''
         p="$1/Contents/Info.plist"
         plutil -replace CFBundleShortVersionString -string "$2" "$p"
         plutil -replace CFBundleVersion -string "$2" "$p"
         plutil -replace NSMicrophoneUsageDescription -string "$3" "$p"
-        plutil -replace NSCalendarsFullAccessUsageDescription -string "$5" "$p"
-        plutil -replace NSCalendarsUsageDescription -string "$5" "$p"
-        cp "$4" "$1/Contents/MacOS/arara-mac"
-        codesign --force --sign - "$1/Contents/MacOS/arara-mac"
-        codesign --force --deep --sign - "$1"
+        plutil -replace NSCalendarsFullAccessUsageDescription -string "$6" "$p"
+        plutil -replace NSCalendarsUsageDescription -string "$6" "$p"
+        h="$1/Contents/MacOS/arara-mac"
+        cp "$5" "$h"
+        if codesign --force --timestamp=none --sign "$4" "$h" 2>/dev/null \
+                && codesign --force --deep --timestamp=none --sign "$4" "$1" 2>/dev/null; then
+            echo "Assinado com a identidade local: $4"
+        else
+            echo "Identidade '$4' ausente no chaveiro; assinando ad-hoc (permissões quebram a cada build)"
+            echo "Para a permissão de Acessibilidade sobreviver a rebuilds: instalador/macos/criar_cert_local.sh"
+            codesign --force --sign - "$h"
+            codesign --force --deep --sign - "$1"
+        fi
         codesign --verify --deep --strict "$1"
     ''', 'sh', app, versao,
             'O Arara ouve o microfone só enquanto você dita ou grava uma reunião, para transcrever no seu Mac. Nada sai do computador.',
-            macHelper.get().asFile,
+            identidade, macHelper.get().asFile,
             'O Arara lê o evento do calendário que está acontecendo para pôr o título e o nome dos participantes na transcrição da reunião. Nada sai do computador.'
 }
 
@@ -112,6 +124,8 @@ tasks.register('dmg', Exec) {
     def arq = System.getProperty('os.arch') == 'aarch64' ? 'arm64' : 'x64'
     def saida = rootProject.layout.buildDirectory.file("macos/Arara-$versao-macos-${arq}.dmg").get().asFile
     def pasta = layout.buildDirectory.dir('dmg').get().asFile
+    // Sem inputs o Gradle marcava UP-TO-DATE e o dmg ficava com o código antigo.
+    inputs.dir(macDir)
     outputs.file(saida)
     commandLine 'sh', '-eu', '-c', '''
         rm -rf "$2" "$3"; mkdir -p "$2" "$(dirname "$3")"
@@ -173,6 +187,9 @@ tasks.register('appimage', Exec) {
     def tool = findProperty('appimagetoolPath')
     def saida = rootProject.layout.buildDirectory.file('linux/Arara-x86_64.AppImage').get().asFile
     def appDir = layout.buildDirectory.dir('AppDir').get().asFile
+    // Sem inputs o Gradle marcava UP-TO-DATE e o AppImage ficava com o código antigo.
+    inputs.dir(linuxDir)
+    inputs.file(new File(instaladorDir, 'assets/icone-256.png'))
     outputs.file(saida)
     environment 'APPIMAGE_EXTRACT_AND_RUN', '1'; environment 'ARCH', 'x86_64' // sem FUSE no CI
     doFirst { if (!tool) throw new GradleException('Passe -PappimagetoolPath=<appimagetool-x86_64.AppImage>') }

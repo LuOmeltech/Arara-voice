@@ -1,30 +1,40 @@
 package br.arara.app;
 
+import br.arara.core.AraraCore;
 import br.arara.core.DictationListener;
 import br.arara.core.DictationState;
 import br.arara.core.HistoryEntry;
 import br.arara.core.Settings;
 import br.arara.core.SettingsStore;
 
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
+import javax.swing.JRootPane;
 import javax.swing.JWindow;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
+import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.Window;
+import java.awt.image.BufferedImage;
 import java.util.function.LongSupplier;
 
-/** Pop-up de gravação: sempre por cima, sem roubar o foco, perto do pé da tela. */
+/**
+ * Pop-up de gravação: sempre por cima, sem roubar o foco. Completo (cartão com texto ao vivo, no pé da tela) ou só a
+ * arara, sem fundo, no canto inferior direito ({@link Settings.PopupStyle}).
+ */
 final class RecordingPopup implements DictationListener {
-    private static final int WIDTH = 500, HEIGHT = 150;
+    static final int WIDTH = 500, HEIGHT = 150;
 
     private final SettingsStore settings;
     final Arara arara = new Arara(2);
@@ -46,11 +56,16 @@ final class RecordingPopup implements DictationListener {
     private final Timer hide = new Timer(1500, e -> hideNow());
     /** Conteúdo do pop-up; fica separado da janela para poder ser desenhado em teste sem tela. */
     final Ui.Round view = new Ui.Round(new BorderLayout(20, 0), Theme.SURFACE, Theme.BORDER, 32);
+    /** Estilo "Só a arara". */
+    final Mascot mascot = new Mascot();
 
     /** Relógio das animações em ms; o teste troca para desenhar quadros exatos. */
     LongSupplier clock = () -> System.nanoTime() / 1_000_000;
     private JWindow window;
+    private JWindow cardWindow;
+    private JWindow mascotWindow;
     private DictationState state = DictationState.IDLE;
+    private double pending; // segundos estimados que faltam na transcrição; 0: sem número
     private float level;
     private int frame;
     private String lastError = "Algo deu errado.";
@@ -125,6 +140,14 @@ final class RecordingPopup implements DictationListener {
         if (!had && state != DictationState.PASTED && state != DictationState.ERROR && state != DictationState.IDLE) show(state);
     }
 
+    /** Estimativa do que falta depois da parada (0: sem número). */
+    @Override
+    public void onPending(double seconds) {
+        if (state != DictationState.TRANSCRIBING || Math.round(seconds) == Math.round(pending)) return;
+        pending = seconds;
+        show(state);
+    }
+
     @Override
     public void onResult(HistoryEntry entry) {
         String t = entry.texto().strip();
@@ -143,6 +166,7 @@ final class RecordingPopup implements DictationListener {
     void show(DictationState s) {
         boolean changed = s != state;
         if (changed) {
+            pending = 0;
             frame = 0;
             arara.reset();
         }
@@ -162,7 +186,9 @@ final class RecordingPopup implements DictationListener {
             case SILENCE -> set(has ? "Pausa" : "Silêncio", Theme.TEXT_SOFT, false, has ? null : "Não ouvi nada", "waves");
             case TRANSCRIBING -> {
                 if (changed) progress.setValue(0);
-                set("Transcrevendo", Theme.SUPPORT, false, has ? null : "Transcrevendo", "progress");
+                String faltam = pending > 0 ? "Faltam ~" + Math.round(pending) + " s" : null;
+                set(faltam != null ? faltam : "Transcrevendo", Theme.SUPPORT, false,
+                        has ? null : faltam != null ? "Transcrevendo… faltam ~" + Math.round(pending) + " s" : "Transcrevendo", "progress");
             }
             case PASTED -> {
                 if (has) set("Colado!", Theme.READY, false, null, "pasted");
@@ -174,6 +200,8 @@ final class RecordingPopup implements DictationListener {
             }
             case IDLE -> { }
         }
+        mascot.show(s, s == DictationState.ERROR ? lastError
+                : s == DictationState.TRANSCRIBING && pending > 0 ? "Faltam ~" + Math.round(pending) + " s" : null);
         Settings cfg = settings.load();
         esc.setVisible(cfg.escCancels() && (recording || s == DictationState.TRANSCRIBING));
         if (s == DictationState.PASTED || s == DictationState.ERROR) {
@@ -194,9 +222,19 @@ final class RecordingPopup implements DictationListener {
         view.getAccessibleContext().setAccessibleName(titleText != null ? titleText : badgeText);
     }
 
+    /** O que a janela mostra, conforme Configurações › "Estilo do pop-up". */
+    JComponent content() {
+        return settings.load().popupStyle() == Settings.PopupStyle.ARARA ? mascot : view;
+    }
+
     /** Arara viva: bico segue a voz, notinhas, piscar e voo no "Colado!". Só roda com o pop-up aberto. */
     void tick() {
         frame++;
+        if (content() == mascot) {
+            mascot.animate(state, level, frame);
+            mascot.repaint();
+            return;
+        }
         arara.animate(state, level, frame);
         live.tick(now());
         // Sem progresso real do Whisper: a barra anda rápido no começo e vai freando perto do fim.
@@ -210,24 +248,140 @@ final class RecordingPopup implements DictationListener {
 
     private void showWindow() {
         if (GraphicsEnvironment.isHeadless()) return;
-        if (window == null) {
-            window = new JWindow();
-            window.setType(Window.Type.POPUP);
-            window.setFocusableWindowState(false);
-            window.setAutoRequestFocus(false);
-            window.setAlwaysOnTop(true);
-            GraphicsDevice screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
-            if (screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
-                window.setBackground(new Color(0, 0, 0, 0));
-            }
-            window.getRootPane().setOpaque(false);
-            window.setContentPane(view);
-            window.setSize(WIDTH, HEIGHT);
+        // O estilo pode mudar entre um ditado e outro: troca a janela, o conteúdo, o tamanho e o canto da tela.
+        JComponent c = content();
+        boolean macaw = c == mascot;
+        int w = macaw ? Mascot.WIDTH : WIDTH, h = macaw ? Mascot.HEIGHT : HEIGHT;
+        JWindow win = window(macaw, w, h);
+        if (window != null && window != win) window.setVisible(false);
+        window = win;
+        if (win.getContentPane() != c) {
+            win.setContentPane(c);
+            win.setSize(w, h);
         }
         Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        window.setLocation(area.x + (area.width - WIDTH) / 2, area.y + area.height - HEIGHT - 40);
-        if (!window.isVisible()) window.setVisible(true);
+        if (macaw) win.setLocation(area.x + area.width - w - 24, area.y + area.height - h - 16);
+        else win.setLocation(area.x + (area.width - w) / 2, area.y + area.height - h - 40);
+        if (!win.isVisible()) win.setVisible(true);
         anim.start();
+    }
+
+    /**
+     * A janela do estilo, criada na primeira vez. O cartão é opaco com cantos arredondados via setShape: janela
+     * translúcida pisca no macOS e no X11 (o conteúdo some por um frame e a janela de trás aparece, issue #99).
+     * O mascote continua translúcido: o contorno irregular do sprite não cabe num setShape. No Linux ele usa a
+     * {@link AtomicWindow}, que não pisca.
+     */
+    private JWindow window(boolean macaw, int w, int h) {
+        JWindow win = macaw ? mascotWindow : cardWindow;
+        if (win != null) return win;
+        win = macaw && AraraCore.LINUX ? new AtomicWindow() : new JWindow();
+        win.setType(Window.Type.POPUP);
+        win.setFocusableWindowState(false);
+        win.setAutoRequestFocus(false);
+        win.setAlwaysOnTop(true);
+        GraphicsDevice screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+        if (!macaw) styleCard(win, w, h);
+        else if (screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
+            win.setBackground(new Color(0, 0, 0, 0));
+        }
+        win.getRootPane().setOpaque(false);
+        if (macaw) mascotWindow = win;
+        else cardWindow = win;
+        return win;
+    }
+
+    /**
+     * Janela sem foco, sempre por cima, do cartão de {@code w x h} (também usada pelo aviso "Não colou"). Cantos
+     * arredondados via setShape; no Windows o setShape deixa os cantos serrilhados (sem antialiasing) e a janela
+     * translúcida não pisca lá.
+     */
+    static JWindow newCardWindow(int w, int h) {
+        JWindow win = new JWindow();
+        win.setType(Window.Type.POPUP);
+        win.setFocusableWindowState(false);
+        win.setAutoRequestFocus(false);
+        win.setAlwaysOnTop(true);
+        styleCard(win, w, h);
+        win.getRootPane().setOpaque(false);
+        return win;
+    }
+
+    private static void styleCard(JWindow win, int w, int h) {
+        GraphicsDevice screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+        boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+        if (!windows && screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSPARENT)) {
+            win.setShape(new java.awt.geom.RoundRectangle2D.Double(0, 0, w, h, 32, 32));
+            win.setBackground(Theme.SURFACE); // o cartão desenha w-1 x h-1; a faixa de 1 px restante fica da cor dele
+        } else if (screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
+            win.setBackground(new Color(0, 0, 0, 0));
+        }
+    }
+
+    /** Canto do cartão na tela: centralizado, 40 px acima do fim da área útil. */
+    static void placeCard(JWindow win, int w, int h) {
+        Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        win.setLocation(area.x + (area.width - w) / 2, area.y + area.height - h - 40);
+    }
+
+    @Override
+    public void onPasteMissed(String text) {
+        hideNow(); // o aviso "Não colou" ocupa o mesmo lugar: sem "Colado!" por baixo
+    }
+
+    /**
+     * Janela translúcida para o X11 (e o XWayland). Lá o Swing pinta a janela translúcida em dois passos direto na
+     * tela (limpa tudo, depois desenha) e o compositor pega o quadro do meio: a arara some por um frame a cada troca
+     * de estado. Além disso o buffer do Swing no X11 é opaco, e o "sem fundo" saía com fundo. Aqui o quadro inteiro
+     * é montado numa imagem com alfa e vai para a tela numa operação só.
+     */
+    static final class AtomicWindow extends JWindow {
+        @Override
+        protected JRootPane createRootPane() {
+            JRootPane root = new JRootPane() {
+                private BufferedImage frame;
+                private boolean composing;
+
+                @Override
+                public void paint(Graphics g) {
+                    if (composing) { // chamada de dentro do print() abaixo: pintura normal, na imagem
+                        super.paint(g);
+                        return;
+                    }
+                    int w = getWidth(), h = getHeight();
+                    if (w <= 0 || h <= 0) return;
+                    Graphics2D out = (Graphics2D) g.create();
+                    double sx = out.getTransform().getScaleX(), sy = out.getTransform().getScaleY();
+                    int pw = (int) Math.ceil(w * sx), ph = (int) Math.ceil(h * sy);
+                    if (frame == null || frame.getWidth() != pw || frame.getHeight() != ph) {
+                        frame = new BufferedImage(pw, ph, BufferedImage.TYPE_INT_ARGB_PRE);
+                    }
+                    Graphics2D f = frame.createGraphics();
+                    composing = true;
+                    try {
+                        f.setComposite(AlphaComposite.Clear);
+                        f.fillRect(0, 0, pw, ph);
+                        f.setComposite(AlphaComposite.SrcOver);
+                        f.scale(sx, sy);
+                        print(f); // print() não passa pelo buffer opaco do RepaintManager
+                        out.setComposite(AlphaComposite.Src);
+                        out.drawImage(frame, 0, 0, w, h, null);
+                    } finally {
+                        composing = false;
+                        f.dispose();
+                        out.dispose();
+                    }
+                }
+            };
+            root.setDoubleBuffered(false); // senão o repaint dos filhos volta a passar pelo buffer opaco
+            return root;
+        }
+
+        /** Sem o "limpa a janela" do Window.paint: o quadro novo já substitui todos os pixels. */
+        @Override
+        public void paint(Graphics g) {
+            getRootPane().paint(g);
+        }
     }
 
     private void hideNow() {
@@ -235,6 +389,7 @@ final class RecordingPopup implements DictationListener {
         hide.stop();
         state = DictationState.IDLE;
         arara.reset();
+        mascot.arara.reset();
         if (window != null) window.setVisible(false);
     }
 }

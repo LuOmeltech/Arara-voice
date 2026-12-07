@@ -8,9 +8,11 @@ O Arara é distribuído sob a licença MIT (veja [LICENSE](LICENSE)). Ele usa os
 |---|---|---|---|
 | JNativeHook (atalho global; inclui a libuiohook nativa) | 2.2.2 | GPL-3.0 **ou** LGPL-3.0, à escolha. O Arara usa sob a **LGPL-3.0** | https://github.com/kwhat/jnativehook |
 | whisper-jni (inclui as DLLs do whisper.cpp e do ggml) | 1.7.1 | Apache-2.0 (whisper.cpp e ggml: MIT) | https://github.com/GiviMAD/whisper-jni, https://github.com/ggml-org/whisper.cpp |
+| sherpa-onnx (roda o modelo Rápido; inclui o ONNX Runtime) | 2.0.3 | Apache-2.0 (ONNX Runtime: MIT) | https://github.com/k2-fsa/sherpa-onnx, https://github.com/microsoft/onnxruntime |
 | FlatLaf | 3.8 | Apache-2.0 | https://github.com/JFormDesigner/FlatLaf |
 | FlatLaf Extras | 3.8 | Apache-2.0 | https://github.com/JFormDesigner/FlatLaf |
 | JSVG (transitiva do FlatLaf Extras) | 2.2.0 | MIT | https://github.com/weisj/jsvg |
+| JNA (só no macOS: tirar o app do Dock com a janela fechada) | 5.17.0 | Apache-2.0 **ou** LGPL-2.1+, à escolha. O Arara usa sob a **Apache-2.0** | https://github.com/java-native-access/jna |
 
 Só para testes, fora do app distribuído: JUnit 5 (BOM 5.11.4), EPL-2.0, https://junit.org/junit5/.
 
@@ -29,9 +31,10 @@ Só para testes, fora do app distribuído: JUnit 5 (BOM 5.11.4), EPL-2.0, https:
 |---|---|---|---|
 | Whisper base (OpenAI), convertido para ggml | `ggml-base.bin` | MIT | https://huggingface.co/ggerganov/whisper.cpp |
 | Whisper small (OpenAI), convertido para ggml | `ggml-small.bin` | MIT | https://huggingface.co/ggerganov/whisper.cpp |
-| Whisper large-v3-turbo (OpenAI), quantizado q5_0 | `ggml-large-v3-turbo-q5_0.bin` | MIT | https://huggingface.co/ggerganov/whisper.cpp |
+| Whisper large-v3-turbo (OpenAI), quantizado q8_0 | `ggml-large-v3-turbo-q8_0.bin` | MIT | https://huggingface.co/ggerganov/whisper.cpp |
+| Parakeet TDT 0.6B v3 (NVIDIA), int8 em ONNX para o sherpa-onnx (modelo Rápido) | `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` | CC-BY-4.0 (atribuição: NVIDIA, https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 |
 
-Os pesos originais são da OpenAI, sob MIT (https://github.com/openai/whisper/blob/main/LICENSE). O repositório `ggerganov/whisper.cpp` na Hugging Face também declara MIT. O app baixa os arquivos de um commit fixo (`5359861c739e955e79d9a303bcbc70fb988958b1`) e confere o SHA-256.
+Os pesos originais são da OpenAI, sob MIT (https://github.com/openai/whisper/blob/main/LICENSE). O repositório `ggerganov/whisper.cpp` na Hugging Face também declara MIT. O app baixa os arquivos de um commit fixo (`5359861c739e955e79d9a303bcbc70fb988958b1`) e confere o SHA-256. O Parakeet também vem de um commit fixo (`ed5d745623472f97cfc2e6c2916ee248798fc5a8`), com o SHA-256 de cada arquivo conferido; os pesos são da NVIDIA (CC-BY-4.0), convertidos para ONNX int8 pelo projeto sherpa-onnx.
 
 ## Fontes
 

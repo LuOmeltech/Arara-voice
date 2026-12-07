@@ -28,6 +28,8 @@ import java.awt.SystemTray;
 import java.awt.Taskbar;
 import java.awt.TrayIcon;
 import java.awt.desktop.AppReopenedListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
@@ -38,7 +40,7 @@ import java.util.Optional;
 
 /**
  * Abre o app. Com {@code --demo}, usa dados falsos em memória em vez do backend real; com {@code --demo --primeira-execucao},
- * mostra a primeira execução com um download de mentira; com {@code --demo --atualizacao}, avisa de uma versão de mentira.
+ * mostra a primeira execução com um download de mentira; com {@code --demo --atualizacao}, avisa de uma versão de mentira; com {@code --demo --naocolou}, todo ditado cai no aviso "Não colou".
  */
 public final class Main {
     /** Lock de cópia única; campo estático para não ser coletado enquanto o app roda. */
@@ -77,6 +79,7 @@ public final class Main {
                     if (List.of(args).contains("--alternar")) { // atalho do sistema (Wayland): só avisa e sai
                         System.exit(SingleInstance.notifyFirst(dir, SingleInstance.TOGGLE) ? 0 : 1);
                     }
+                    if (List.of(args).contains(AraraCore.HIDDEN_ARG)) System.exit(0); // login com o app já aberto: nada a avisar
                     alreadyOpen(SingleInstance.notifyFirst(dir));
                     return;
                 }
@@ -94,7 +97,7 @@ public final class Main {
             SettingsStore settings;
             AraraCore real = null;
             if (demo) {
-                DemoCore core = new DemoCore();
+                DemoCore core = new DemoCore(List.of(args).contains("--naocolou"));
                 engine = core.engine();
                 history = core.history();
                 dictionary = core.dictionary();
@@ -140,6 +143,8 @@ public final class Main {
             RecordingPopup popup = new RecordingPopup(settings);
             engine.addListener(Ui.onEdt(view));
             engine.addListener(Ui.onEdt(popup));
+            engine.addListener(Ui.onEdt(new NotPastedPopup(settings)));
+            engine.addListener(new SlowModelTip(settings));
             Thread motion = new Thread(() -> popup.live.reduceMotion = Ui.reducedMotion(), "arara-movimento");
             motion.setDaemon(true);
             motion.start();
@@ -179,6 +184,7 @@ public final class Main {
                 Onboarding o = onb[0];
                 if (o == null || !o.toggleProbe()) engine.toggle(); // o teste do passo do atalho no Linux não grava
             };
+            if (instance != null) instance.onCancel = engine::cancel; // Esc do sistema (GNOME/Wayland)
             if (instance != null) instance.onShow = () -> SwingUtilities.invokeLater(() -> show(frame));
             TrayIcon tray = tray(frame, Arara.trayIcon(look.macaw(), look.macawIcon()));
             frame.setDefaultCloseOperation(tray != null ? WindowConstants.HIDE_ON_CLOSE : WindowConstants.EXIT_ON_CLOSE);
@@ -203,13 +209,26 @@ public final class Main {
                     checker != null ? () -> System.exit(0) : () -> {});
             view.settingsPage().updates(updates);
             SettingsStore store = settings;
+            // macOS: com a janela fechada o app vive só na barra de menus, sem ícone no Dock (a opção está em Configurações).
+            // Minimizar não esconde a janela (ela vai para o Dock), então não passa por aqui.
+            if (AraraCore.MAC) frame.addComponentListener(new ComponentAdapter() {
+                @Override public void componentHidden(ComponentEvent e) {
+                    if (MacDock.shouldHide(true, store.load().hideDock(), tray != null)) MacDock.hide();
+                }
+            });
             onIcon[0] = () -> icons(frame, updates, store.load());
             if (look.macawIcon()) onIcon[0].run();
             engine.addListener(Ui.onEdt(updates));
             if (tray != null) tray.addActionListener(e -> SwingUtilities.invokeLater(() -> {
                 if (!updates.notificationClicked()) show(frame); // duplo clique
             }));
-            frame.setVisible(true);
+            // Abrir ao iniciar sessão no Mac: só a barra de menus. Qualquer outro caso mostra a janela.
+            if (MacDock.startsHidden(List.of(args).contains(AraraCore.HIDDEN_ARG), AraraCore.MAC, tray != null, firstRun,
+                    core == null || core.hotkeyActive())) {
+                if (MacDock.shouldHide(true, store.load().hideDock(), true)) MacDock.hide();
+            } else {
+                frame.setVisible(true);
+            }
             if (checker != null) {
                 Runtime.getRuntime().addShutdownHook(new Thread(checker::close));
                 checker.start(u -> SwingUtilities.invokeLater(() -> updates.offer(u)));
@@ -255,6 +274,7 @@ public final class Main {
 
     /** Mostra a janela principal (bandeja, Dock, ou outra cópia que tentou abrir). */
     private static void show(JFrame frame) {
+        if (AraraCore.MAC) MacDock.show(); // antes da janela: se estava escondido, o Dock volta e o app vem para a frente
         frame.setVisible(true);
         frame.setExtendedState(JFrame.NORMAL);
         frame.toFront();
@@ -262,11 +282,15 @@ public final class Main {
 
     /** macOS sem Acessibilidade (a primeira execução tem um passo próprio): explica uma vez; a permissão só vale ao reabrir. */
     private static void askAccessibility(JFrame frame, AraraCore core) {
-        Object[] options = {"Abrir Ajustes", "Reabrir o Arara", "Agora não"};
+        Object[] options = {"Abrir Ajustes", "Reabrir o Arara", "Zerar e reabrir", "Agora não"};
         int choice = JOptionPane.showOptionDialog(frame, MacApp.accessHelp(),
                 "Arara", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
         if (choice == 0) Ui.openSystemSettings("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
         if (choice == 1) MacApp.relaunch();
+        if (choice == 2) {
+            if (MacApp.resetAccess()) MacApp.relaunch();
+            else JOptionPane.showMessageDialog(frame, MacApp.resetFailedHelp(), "Arara", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     /** Estado do modelo no cartão da barra lateral da tela principal. */

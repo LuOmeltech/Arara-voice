@@ -7,25 +7,37 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** Dicionário em JSON: [{"ouvir":"...","escrever":"..."}]. */
+/**
+ * Dicionário em JSON: [{"ouvir":"...","escrever":"..."}]. Os termos ignorados nas sugestões ficam ao lado, em
+ * ignorados.json (["prd","davi"]), para o dicionario.json continuar legível pelas versões antigas.
+ */
 final class JsonDictionaryStore implements DictionaryStore {
     private final Path file;
+    private final Path ignoredFile;
     private final List<Term> terms = new ArrayList<>();
+    private final Set<String> ignored = new LinkedHashSet<>();
 
     JsonDictionaryStore(Path file) {
         this.file = file;
-        if (!Files.exists(file)) return;
+        this.ignoredFile = file.resolveSibling("ignorados.json");
         try {
-            for (Object o : (List<?>) Json.parse(Files.readString(file))) {
-                Map<?, ?> m = (Map<?, ?>) o;
-                terms.add(new Term((String) m.get("ouvir"), (String) m.get("escrever")));
+            if (Files.exists(file)) {
+                for (Object o : (List<?>) Json.parse(Files.readString(file))) {
+                    Map<?, ?> m = (Map<?, ?>) o;
+                    terms.add(new Term((String) m.get("ouvir"), (String) m.get("escrever")));
+                }
+            }
+            if (Files.exists(ignoredFile) && Json.parse(Files.readString(ignoredFile)) instanceof List<?> list) {
+                for (Object o : list) if (o instanceof String s && !s.isBlank()) ignored.add(s.toLowerCase(Locale.ROOT));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -53,6 +65,23 @@ final class JsonDictionaryStore implements DictionaryStore {
         if (terms.remove(term)) save();
     }
 
+    @Override
+    public synchronized Set<String> ignored() {
+        return Set.copyOf(ignored);
+    }
+
+    @Override
+    public synchronized void ignore(String term) {
+        if (term != null && !term.isBlank() && ignored.add(term.toLowerCase(Locale.ROOT))) saveIgnored();
+    }
+
+    @Override
+    public synchronized void unignoreAll() {
+        if (ignored.isEmpty()) return;
+        ignored.clear();
+        saveIgnored();
+    }
+
     /** Troca só palavras inteiras, numa passada só (a saída de um termo não é reprocessada). */
     @Override
     public synchronized String apply(String text) {
@@ -76,5 +105,9 @@ final class JsonDictionaryStore implements DictionaryStore {
                 .map(t -> "{\"ouvir\":" + Json.quote(t.ouvir()) + ",\"escrever\":" + Json.quote(t.escrever()) + "}")
                 .collect(Collectors.joining(",\n  ", "[\n  ", "\n]\n"));
         Json.writeAtomic(file, terms.isEmpty() ? "[]\n" : json);
+    }
+
+    private void saveIgnored() {
+        Json.writeAtomic(ignoredFile, ignored.stream().map(Json::quote).collect(Collectors.joining(", ", "[", "]\n")));
     }
 }

@@ -49,7 +49,11 @@ final class JsonSettingsStore implements SettingsStore {
                 m.get("soundOn") instanceof Boolean b ? b : d.soundOn(),
                 enumOr(Settings.Sound.class, m.get("sound"), d.sound()),
                 m.get("soundVolume") instanceof Number n ? Math.max(0, Math.min(100, n.intValue())) : d.soundVolume(),
-                enumOr(Settings.SoundLength.class, m.get("soundLength"), d.soundLength()));
+                enumOr(Settings.SoundLength.class, m.get("soundLength"), d.soundLength()),
+                enumOr(Settings.PopupStyle.class, m.get("popupStyle"), d.popupStyle()), // ausente = completo
+                m.get("hideDock") instanceof Boolean b ? b : d.hideDock(), // ausente = esconde do Dock ao fechar
+                enumOr(Settings.PasteKeys.class, m.get("pasteKeys"), d.pasteKeys()), // ausente = Ctrl+Shift+V no Linux
+                m.get("warnNoPaste") instanceof Boolean b ? b : d.warnNoPaste()); // ausente = avisa
     }
 
     private static <E extends Enum<E>> E enumOr(Class<E> type, Object value, E fallback) {
@@ -79,7 +83,11 @@ final class JsonSettingsStore implements SettingsStore {
                 + "  \"soundOn\": " + s.soundOn() + ",\n"
                 + "  \"sound\": " + Json.quote(s.sound().name()) + ",\n"
                 + "  \"soundVolume\": " + s.soundVolume() + ",\n"
-                + "  \"soundLength\": " + Json.quote(s.soundLength().name()) + "\n"
+                + "  \"soundLength\": " + Json.quote(s.soundLength().name()) + ",\n"
+                + "  \"popupStyle\": " + Json.quote(s.popupStyle().name()) + ",\n"
+                + "  \"hideDock\": " + s.hideDock() + ",\n"
+                + "  \"pasteKeys\": " + Json.quote(s.pasteKeys().name()) + ",\n"
+                + "  \"warnNoPaste\": " + s.warnNoPaste() + "\n"
                 + "}\n");
         cached = s;
     }

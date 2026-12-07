@@ -293,6 +293,7 @@ final class Ui {
             case LEVE -> "base";
             case EQUILIBRADO -> "small";
             case PRECISO -> "large-v3-turbo";
+            case RAPIDO -> "parakeet-tdt-v3";
         };
     }
 
@@ -336,6 +337,7 @@ final class Ui {
             }
             public void onResult(HistoryEntry e) { SwingUtilities.invokeLater(() -> l.onResult(e)); }
             public void onError(String msg) { SwingUtilities.invokeLater(() -> l.onError(msg)); }
+            public void onPasteMissed(String text) { SwingUtilities.invokeLater(() -> l.onPasteMissed(text)); }
         };
     }
 

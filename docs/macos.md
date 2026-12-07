@@ -42,6 +42,15 @@ Se negar sem querer: Ajustes do Sistema › Privacidade e Segurança › Microfo
 Arara. O botão "Abrir Ajustes" do app abre o painel certo. Depois de uma atualização do app, pode ser preciso
 desligar e ligar o Arara de novo na lista (a assinatura ad-hoc muda a cada versão).
 
+Se depois de atualizar o Arara aparece ligado em Acessibilidade mas o atalho não funciona, a entrada é da
+assinatura antiga. Use "Zerar e reabrir" no aviso do app, ou no Terminal (sem sudo):
+
+```sh
+tccutil reset Accessibility br.arara.Arara
+```
+
+Reabra o Arara e ligue de novo em Acessibilidade.
+
 ## Reuniões
 
 Na tela **Reuniões**, "Gravar reunião" grava dois canais: o microfone (você) e o áudio do sistema (quem está na
@@ -81,6 +90,19 @@ Se o Arara estiver numa pasta sem permissão de escrita (ex.: `/Applications` nu
 não tenta: avisa e pede para baixar a versão nova no site. Depois da troca, pode ser preciso ligar de novo o Arara
 em Acessibilidade (a assinatura ad-hoc muda a cada versão).
 
+## Só na barra de menus (sem Dock)
+
+Ao fechar a janela, o Arara sai do Dock e do Cmd+Tab e continua rodando só com o ícone da barra de menus, ouvindo o
+atalho. Para abrir a janela de novo, clique no ícone da barra de menus › **Abrir**; o Dock volta enquanto ela
+estiver aberta. Para sair de vez: ícone da barra de menus › **Sair**.
+
+Com **Abrir ao iniciar sessão** ligado, o Arara já começa assim: sem janela, só na barra de menus. Ele só mostra a
+janela no login na primeira execução e quando falta a permissão de Acessibilidade (o aviso precisa dela). Abrir o
+app pelos Aplicativos continua mostrando a janela.
+
+Quem prefere o Dock sempre visível desliga **Configurações › Geral › Esconder do Dock ao fechar a janela**.
+Minimizar a janela não esconde o app do Dock (ela vai para lá, como em qualquer app).
+
 ## Onde ficam os dados
 
 `~/Library/Application Support/Arara/` (histórico, dicionário, configurações e modelos de voz).
@@ -92,6 +114,29 @@ em Acessibilidade (a assinatura ad-hoc muda a cada versão).
 ./gradlew :app:dmg      # build/macos/Arara-<versão>-macos-<arq>.dmg
 ./gradlew :core:smoke --args="build/smoke"   # fumaça: Whisper com o modelo leve e o JNativeHook
 ```
+
+Se você rebuilda e reinstala com frequência, a permissão de Acessibilidade quebra a cada build (a assinatura
+ad-hoc muda). A seção seguinte resolve.
+
+## Assinatura estável em desenvolvimento (certificado local)
+
+O macOS amarra as permissões (Acessibilidade, Microfone) à assinatura do app, e a assinatura ad-hoc muda a
+cada build — por isso todo rebuild quebra o atalho até o Arara ser ligado de novo nos Ajustes. Para
+desenvolver sem isso, crie uma vez um certificado local de assinatura:
+
+```sh
+instalador/macos/criar_cert_local.sh
+```
+
+Ele gera um certificado autoassinado "Arara Dev Local" (válido por 10 anos) no chaveiro de login. A partir
+daí a tarefa `macApp` assina com ele sozinha — confira com `codesign -dv app/build/jpackage-mac/Arara.app`,
+que mostra `Authority=Arara Dev Local`. Como a assinatura não muda mais, a Acessibilidade concedida uma vez
+sobrevive a rebuilds e reinstalações. Para outro nome de identidade: `./gradlew :app:dmg
+-PassinaturaMac="Meu Cert"`.
+
+O certificado é só seu e só vale na sua máquina: para qualquer outra pessoa o Gatekeeper continua bloqueando
+o app (o fluxo de "Abrir Mesmo Assim" do instalador não muda). Ele não substitui o Developer ID da seção
+seguinte — é só para desenvolvimento.
 
 ## Quando houver Developer ID
 

@@ -66,7 +66,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -k "$senha" "$kc"
           security list-keychain -d user -s "$kc"
           app=app/build/jpackage-mac/Arara.app
-          # shortcut: as .dylib de dentro dos jars (whisper-jni, JNativeHook) não são assinadas; a Apple pode
+          # shortcut: as .dylib de dentro dos jars (whisper-jni, sherpa-onnx, JNativeHook) não são assinadas; a Apple pode
           # recusar a notarização por isso. Se recusar, extrair, assinar e reempacotar os jars antes deste passo.
           codesign --force --deep --timestamp --options runtime \
             --entitlements instalador/macos/entitlements.plist --sign "$APPLE_SIGNING_IDENTITY" "$app"

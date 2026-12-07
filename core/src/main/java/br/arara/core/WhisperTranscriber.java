@@ -54,6 +54,7 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
     private Supplier<Boolean> gpu = () -> false;
     private Path gpuMarker;
     private boolean gpuProved; // a primeira transcrição com GPU desta sessão deu certo
+    private boolean contextOnGpu; // o contexto carregado usa a GPU (vale até recarregar, mesmo se a configuração mudar)
 
     /** Liga a GPU, com o marcador de travamento em marker (ver {@link Gpu}). */
     WhisperTranscriber gpu(Supplier<Boolean> enabled, Path marker) {
@@ -95,12 +96,19 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
         private final WhisperTranscriber light;
         private final Path modelsDir;
         private final Supplier<Settings.Model> chosen;
+        private final ParakeetTranscriber parakeet; // null sem o modelo Rápido
         private long retryAt; // depois de falhar o download, espera antes de tentar de novo
 
         Preview(Path modelsDir, Supplier<Settings.Model> chosen) {
+            this(modelsDir, chosen, null);
+        }
+
+        /** Com o Rápido escolhido, a prévia usa o próprio Parakeet (já é rápido): sem segundo Whisper na memória. */
+        Preview(Path modelsDir, Supplier<Settings.Model> chosen, ParakeetTranscriber parakeet) {
+            this.parakeet = parakeet;
             // Se o usuário escolhe o LEVE no meio do download da prévia, o modelo "some" (null): o download para e
             // deixa o .part para o transcritor principal continuar, sem dois escrevendo no mesmo arquivo.
-            this.light = new WhisperTranscriber(modelsDir, () -> chosen.get() == Settings.Model.LEVE ? null : Settings.Model.LEVE,
+            this.light = new WhisperTranscriber(modelsDir, () -> isLightOrFast(chosen.get()) ? null : Settings.Model.LEVE,
                     PREVIEW_THREADS);
             this.modelsDir = modelsDir;
             this.chosen = chosen;
@@ -113,7 +121,12 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
 
         @Override
         public synchronized String transcribe(short[] pcm16k, String previous) {
-            if (chosen.get() == Settings.Model.LEVE) return null; // o próprio modelo escolhido já é rápido
+            Settings.Model now = chosen.get();
+            if (now == Settings.Model.RAPIDO) {
+                light.close(); // sem o LEVE na memória
+                return parakeet == null ? null : parakeet.tryTranscribe(pcm16k);
+            }
+            if (now == Settings.Model.LEVE) return null; // o próprio modelo escolhido já é rápido
             if (light.loaded == null) {
                 if (System.nanoTime() < retryAt) return null;
                 boolean have = Files.exists(modelsDir.resolve(fileName(Settings.Model.LEVE)));
@@ -135,19 +148,71 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
         }
     }
 
+    private static boolean isLightOrFast(Settings.Model m) {
+        return m == Settings.Model.LEVE || m == Settings.Model.RAPIDO;
+    }
+
     private static String fileName(Settings.Model m) {
         return switch (m) {
             case LEVE -> "ggml-base.bin";
             case EQUILIBRADO -> "ggml-small.bin";
-            case PRECISO -> "ggml-large-v3-turbo-q5_0.bin";
+            case PRECISO -> "ggml-large-v3-turbo-q8_0.bin";
+            case RAPIDO -> throw new IllegalArgumentException("o modelo Rápido não é Whisper");
         };
+    }
+
+    // PRECISO era o q5_0 até a v0.4.5: quem já o tem segue nele até o q8_0 baixar e ser conferido.
+    static final String OLD_PRECISO = "ggml-large-v3-turbo-q5_0.bin";
+    static final String UPGRADE_NOTICE = "Baixando a versão mais precisa do modelo Preciso…";
+
+    /** Baixador e executor trocáveis nos testes. */
+    interface Downloader {
+        boolean get(URI url, String sha256, Path target, AraraCore.DownloadProgress progress, BooleanSupplier cancelled)
+                throws IOException;
+    }
+
+    Downloader downloader = WhisperTranscriber::download;
+    java.util.concurrent.Executor background = r -> {
+        Thread t = new Thread(r, "arara-modelo");
+        t.setDaemon(true);
+        t.start();
+    };
+    private Path loadedFile;
+    private boolean upgrading;
+
+    /** Arquivo a carregar: o PRECISO novo se existe; senão o antigo, se existe; senão o novo (a baixar). */
+    Path fileFor(Settings.Model m) {
+        Path file = modelsDir.resolve(fileName(m));
+        Path old = modelsDir.resolve(OLD_PRECISO);
+        return m == Settings.Model.PRECISO && !Files.exists(file) && Files.exists(old) ? old : file;
+    }
+
+    /** Baixa o q8_0 em segundo plano; falhou ou foi cancelado, o q5_0 segue valendo (o .part continua depois). */
+    private void upgradeInBackground() {
+        if (upgrading) return;
+        upgrading = true;
+        System.err.println(UPGRADE_NOTICE);
+        Settings.Model m = Settings.Model.PRECISO;
+        background.execute(() -> {
+            try {
+                downloader.get(URI.create(MODELS_URL + fileName(m)), sha256(m), modelsDir.resolve(fileName(m)),
+                        (done, total) -> {}, () -> model.get() != m);
+            } catch (IOException | RuntimeException e) {
+                // segue no q5_0; tenta de novo na próxima abertura
+            } finally {
+                synchronized (this) {
+                    upgrading = false;
+                }
+            }
+        });
     }
 
     private static String sha256(Settings.Model m) {
         return switch (m) {
             case LEVE -> "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe";
             case EQUILIBRADO -> "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b";
-            case PRECISO -> "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2";
+            case PRECISO -> "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1";
+            case RAPIDO -> throw new IllegalArgumentException("o modelo Rápido não é Whisper");
         };
     }
 
@@ -155,16 +220,16 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
     synchronized void prepare(AraraCore.DownloadProgress progress) throws IOException {
         for (;;) {
             Settings.Model m = model.get();
-            if (m == loaded) return;
-            Path file = modelsDir.resolve(fileName(m));
+            if (m == Settings.Model.RAPIDO) return; // quem carrega é o ParakeetTranscriber (ver ModelRouter)
+            Path file = fileFor(m);
+            if (m == loaded && file.equals(loadedFile)) return;
             // Trocou de modelo no meio do download: o .part fica para continuar depois e o novo modelo é baixado já.
             if (!Files.exists(file)
-                    && !download(URI.create(MODELS_URL + fileName(m)), sha256(m), file, progress, () -> model.get() != m)) {
+                    && !downloader.get(URI.create(MODELS_URL + fileName(m)), sha256(m), file, progress, () -> model.get() != m)) {
                 continue;
             }
             if (whisper == null) {
-                preloadVcomp();
-                WhisperJNI.loadLibrary();
+                loadNative();
                 WhisperJNI.setLibraryLogger(null); // sem log do whisper.cpp no console
                 whisper = new WhisperJNI();
             }
@@ -179,10 +244,41 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
             }
             if (context != null) context.close();
             context = next;
+            contextOnGpu = cp.useGPU;
             loaded = m;
+            loadedFile = file;
+            if (m == Settings.Model.PRECISO) {
+                if (file.getFileName().toString().equals(OLD_PRECISO)) upgradeInBackground();
+                else Files.deleteIfExists(modelsDir.resolve(OLD_PRECISO)); // q8_0 verificado e carregado: libera ~550 MB
+            }
             return;
         }
     }
+
+    /**
+     * Carrega o whisper-jni. No Windows o whisper-jni usa a versão "fina" (que depende de whisper.dll/ggml*.dll soltas)
+     * quando acha um whisper.dll no PATH, e o ggml do usuário aborta o processo (#83). Aqui extraímos sempre a versão
+     * "full" (tudo embutido) e apontamos a libdir do whisper-jni para ela, sem olhar o PATH.
+     */
+    static synchronized void loadNative() throws IOException {
+        preloadVcomp();
+        if (System.getProperty("os.name", "").toLowerCase().contains("win")
+                && System.getProperty("os.arch", "").contains("64") && System.getProperty(LIBDIR) == null) {
+            try (InputStream in = WhisperJNI.class.getResourceAsStream("/win-amd64/whisper-jni_full.dll")) {
+                if (in != null) {
+                    Path dir = Files.createTempDirectory("arara-whisper-");
+                    Path dll = dir.resolve("whisper-jni.dll");
+                    Files.copy(in, dll);
+                    dll.toFile().deleteOnExit();
+                    dir.toFile().deleteOnExit();
+                    System.setProperty(LIBDIR, dir.toString());
+                }
+            }
+        }
+        WhisperJNI.loadLibrary();
+    }
+
+    private static final String LIBDIR = "io.github.givimad.whisperjni.libdir";
 
     /** Windows: carrega o vcomp140.dll empacotado em runtime/bin; sem ele o whisper-jni dá UnsatisfiedLinkError num PC limpo. */
     private static void preloadVcomp() {
@@ -193,6 +289,19 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
     @Override
     public String transcribe(short[] pcm16k) {
         return transcribe(pcm16k, "");
+    }
+
+    /**
+     * Encoder só do tamanho do áudio (1500 = 30 s; 1 posição = 320 amostras), com folga. Na GPU, arredondado para
+     * múltiplo de 4: o Metal do whisper.cpp 1.7.1 dá abort() ({@code GGML_ASSERT(nb01 % 8 == 0)} em
+     * ggml_metal_encode_node; 8 bytes = 4 posições em F16). Medido em M1, M4 e M5, nos três modelos: a partir de ~4,5 s
+     * (audio_ctx >= 290) todo audio_ctx fora de múltiplo de 4 abortava; arredondado, nenhum de 76 tamanhos entre 1,2 e
+     * 29 s. Só muda o que não é múltiplo de 4 (até +3 posições): poucas posições a mais já mudam o texto de um trecho,
+     * por isso o processador fica como antes.
+     */
+    static int audioCtx(int samples, boolean gpu) {
+        int ctx = Math.min(1500, samples / 320 + 64);
+        return gpu ? (ctx + 3) / 4 * 4 : ctx; // 1500 já é múltiplo de 4
     }
 
     @Override
@@ -208,10 +317,10 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
 
         WhisperFullParams params = new WhisperFullParams(WhisperSamplingStrategy.GREEDY);
         params.nThreads = threads;
-        // Encoder só do tamanho do áudio (1500 = 30 s; 1 posição = 320 amostras), com folga. Medido com 9,5 s de fala:
-        // turbo 16,5 s -> 5,0 s e base 1,0 s -> 0,35 s, mesmo texto.
+        // Encoder só do tamanho do áudio (ver audioCtx). Medido com 9,5 s de fala: turbo 16,5 s -> 5,0 s e
+        // base 1,0 s -> 0,35 s, mesmo texto.
         // shortcut: whisper.cpp avisa que pode perder precisão; voltar ao padrão (0) se aparecer erro em frase curta.
-        params.audioCtx = Math.min(1500, samples.length / 320 + 64);
+        params.audioCtx = audioCtx(samples.length, contextOnGpu);
         params.language = "pt";
         // O prompt do Whisper aceita ~224 tokens; o fim do texto anterior basta para a continuidade.
         String tail = previous.length() > 300 ? previous.substring(previous.length() - 300) : previous;
@@ -237,7 +346,9 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
     public synchronized void close() {
         if (context != null) context.close();
         context = null;
+        contextOnGpu = false;
         loaded = null;
+        loadedFile = null;
     }
 
     /**

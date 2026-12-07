@@ -1,7 +1,20 @@
 // Backend: audio, Whisper, atalho global, colar, histórico, dicionário, configurações.
+// A lib nativa do sherpa-onnx é um jar por sistema/arquitetura; o CI monta cada pacote no próprio sistema, então vale o do
+// build. Para outro (ex.: -PsherpaNative=linux-x64 ou SHERPA_NATIVE=win-x64): osx-aarch64, osx-x64, linux-x64, linux-aarch64, win-x64.
+def sherpaVersao = '2.0.3'
+def sherpaNative = findProperty('sherpaNative') ?: System.getenv('SHERPA_NATIVE') ?: {
+    def os = System.getProperty('os.name').toLowerCase()
+    def arch = System.getProperty('os.arch').toLowerCase()
+    def cpu = (arch == 'aarch64' || arch == 'arm64') ? 'aarch64' : 'x64'
+    (os.contains('mac') ? 'osx' : os.contains('win') ? 'win' : 'linux') + '-' + cpu
+}()
+
 dependencies {
+    implementation "com.k2fsa:sherpa-onnx-jvm:${sherpaVersao}"
+    implementation "com.k2fsa:sherpa-onnx-native-lib-${sherpaNative}:${sherpaVersao}"
     implementation 'com.github.kwhat:jnativehook:2.2.2'
     implementation 'io.github.givimad:whisper-jni:1.7.1'
+    implementation 'net.java.dev.jna:jna:5.17.0' // detecção de campo de texto em foco (Accessibility no Mac, User32 no Windows)
 }
 
 // Teste ponta a ponta com hardware real (microfone, alto-falante, Notepad). Fora do `build`/`check`: rode à mão.

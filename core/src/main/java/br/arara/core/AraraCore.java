@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import javax.sound.sampled.LineUnavailableException;
 
 /** Ponto de entrada do backend para o app: liga armazenamento, microfone, motor e atalho global. */
@@ -15,6 +16,8 @@ public final class AraraCore implements AutoCloseable {
     /** Rodando no macOS (o resto do código assume Windows). */
     public static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
     /** Rodando no Linux. */
+    /** Argumento do LaunchAgent do macOS: ao iniciar a sessão o app abre só na barra de menus, sem a janela. */
+    public static final String HIDDEN_ARG = "--oculto";
     public static final boolean LINUX = System.getProperty("os.name", "").startsWith("Linux");
 
     /** Sessão Wayland (o atalho global e o colar por teclas não funcionam lá); o ambiente vem por parâmetro para testar. */
@@ -48,7 +51,9 @@ public final class AraraCore implements AutoCloseable {
         for (String t : new String[] {"wtype", "ydotool", "wl-copy", "python3"}) log.accept(t + ": " + (env.has(t) ? "sim" : "nao"));
         log.accept("socket do ydotoold: " + env.ydotoolSocket());
         log.accept("token do portal salvo: " + !env.token().isEmpty());
-        ClipboardPaster paster = new ClipboardPaster();
+        Settings.PasteKeys keys = readSettings(defaultDataDir()).pasteKeys();
+        log.accept("colar com: " + keys);
+        ClipboardPaster paster = new ClipboardPaster(() -> keys == Settings.PasteKeys.CTRL_SHIFT_V);
         log.accept("Foque um editor de texto: colando em 5 s...");
         Thread.sleep(5000);
         try {
@@ -128,9 +133,14 @@ public final class AraraCore implements AutoCloseable {
      */
     public static AraraCore start(Path dataDir) {
         Path models = dataDir.resolve("models");
-        return create(dataDir, s -> new WhisperTranscriber(models, () -> s.load().model())
-                        .gpu(() -> Gpu.enabled(s.load()), dataDir.resolve(Gpu.MARKER)),
-                s -> new WhisperTranscriber.Preview(models, () -> s.load().model()));
+        // Os dois motores nascem juntos, mas só o do modelo escolhido carrega (ver ModelRouter).
+        ParakeetTranscriber[] parakeet = new ParakeetTranscriber[1];
+        return create(dataDir, s -> {
+            Supplier<Settings.Model> model = () -> s.load().model();
+            parakeet[0] = new ParakeetTranscriber(models, model);
+            return new ModelRouter(new WhisperTranscriber(models, model)
+                    .gpu(() -> Gpu.enabled(s.load()), dataDir.resolve(Gpu.MARKER)), parakeet[0], model);
+        }, s -> new WhisperTranscriber.Preview(models, () -> s.load().model(), parakeet[0]));
     }
 
     /** @throws IllegalStateException se não der para registrar o atalho global */
@@ -147,16 +157,32 @@ public final class AraraCore implements AutoCloseable {
         }
         HistoryStore history = new JsonlHistoryStore(dataDir.resolve("historico.jsonl"));
         DictionaryStore dictionary = new JsonDictionaryStore(dataDir.resolve("dicionario.json"));
-        SettingsStore settings = Startup.system().wrap(new JsonSettingsStore(dataDir.resolve("config.json")));
+        SettingsStore stored = Startup.system().wrap(new JsonSettingsStore(dataDir.resolve("config.json")));
+        // No Wayland o JNativeHook não ouve teclas fora das janelas do Arara. Com permissão de ler o teclado, o
+        // Arara ouve direto do kernel (evdev); no GNOME, o atalho das configurações vira também atalho do sistema.
+        // Só na pasta de dados de verdade: um teste numa pasta temporária não mexe nos atalhos do sistema.
+        boolean evdev = wayland() && LinuxEvdev.available();
+        LinuxShortcut shortcut = dataDir.equals(defaultDataDir()) ? LinuxShortcut.system(dataDir, evdev) : null;
+        SettingsStore settings = shortcut == null ? stored : shortcut.wrap(stored);
         String notice = Gpu.recover(dataDir, settings);
         Transcriber transcriber = makeTranscriber.apply(settings);
         Transcriber preview = makePreview.apply(settings);
         DefaultDictationEngine engine = new DefaultDictationEngine(history, dictionary, transcriber,
-                new Microphone(() -> settings.load().microphone()), new ClipboardPaster(), preview);
+                new Microphone(() -> settings.load().microphone()),
+                new ClipboardPaster(() -> settings.load().pasteKeys() == Settings.PasteKeys.CTRL_SHIFT_V), preview);
         engine.setSoundSettings(settings);
+        engine.setLatencyLog(() -> settings.load().model().name());
+        engine.setPasteWarning(FocusProbe.withTimeout(FocusProbe.system(), 400), settings);
+        if (shortcut != null) engine.addListener(shortcut.listener(settings));
         GlobalHotkey hotkey = null;
+        LinuxEvdev keyboard = null;
         try {
-            hotkey = GlobalHotkey.register(engine, settings);
+            if (evdev) { // sem JNativeHook: com os dois, o atalho contaria em dobro nas janelas XWayland
+                hotkey = GlobalHotkey.unhooked(engine, settings);
+                keyboard = LinuxEvdev.start(hotkey);
+            } else {
+                hotkey = GlobalHotkey.register(engine, settings);
+            }
         } catch (NativeHookException e) {
             if (!MAC) { // no Mac falta Acessibilidade: segue sem atalho
                 engine.close();
@@ -166,6 +192,9 @@ public final class AraraCore implements AutoCloseable {
         AraraCore core = new AraraCore(history, dictionary, settings, transcriber, preview, engine, hotkey);
         if (MAC) core.meetings = meetings(dataDir, dictionary, settings, transcriber);
         core.notice = notice;
+        core.shortcut = shortcut;
+        core.keyboard = keyboard;
+        keyboardAccess = keyboard != null;
         return core;
     }
 
@@ -193,6 +222,31 @@ public final class AraraCore implements AutoCloseable {
     }
 
     private String notice;
+    private LinuxShortcut shortcut; // null fora do GNOME/Wayland
+    private LinuxEvdev keyboard; // null sem Wayland ou sem permissão de ler o teclado
+    private static volatile boolean keyboardAccess;
+
+    /**
+     * O "Segurar para falar" (e o atalho de modificador sozinho) funciona nesta sessão? Fora do
+     * Wayland, sempre. No Wayland, só se o Arara puder ler o teclado direto do kernel: veja {@link #KEYBOARD_ACCESS_COMMAND}.
+     */
+    public static boolean holdToTalkAvailable() {
+        return !wayland() || keyboardAccess;
+    }
+
+    /**
+     * Libera a leitura do teclado para o usuário logado (regra do udev com uaccess; vale na hora, sem reiniciar a
+     * sessão). O usuário roda no terminal e reabre o Arara.
+     */
+    public static final String KEYBOARD_ACCESS_COMMAND = "echo "
+            + "'KERNEL==\"event*\", SUBSYSTEM==\"input\", ENV{ID_INPUT_KEYBOARD}==\"1\", TAG+=\"uaccess\"' "
+            + "| sudo tee /etc/udev/rules.d/70-arara-teclado.rules >/dev/null "
+            + "&& sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input";
+
+    /** O Arara criou o atalho do sistema no GNOME/Wayland e ele está valendo (false onde não se aplica). */
+    public static boolean systemShortcut() {
+        return LinuxShortcut.active;
+    }
 
     /** Aviso da partida (a GPU travou e foi desligada), entregue uma vez; null se não há. */
     public synchronized String takeNotice() {
@@ -221,7 +275,8 @@ public final class AraraCore implements AutoCloseable {
      * Se a internet cair, lança IOException e a próxima chamada continua do ponto onde parou.
      */
     public void prepareModel(DownloadProgress progress) throws IOException {
-        if (transcriber instanceof WhisperTranscriber w) w.prepare(progress);
+        if (transcriber instanceof ModelRouter r) r.prepare(progress);
+        else if (transcriber instanceof WhisperTranscriber w) w.prepare(progress);
     }
 
     public DictationEngine engine() {
@@ -245,7 +300,10 @@ public final class AraraCore implements AutoCloseable {
         if (hotkey != null) hotkey.close();
         if (meetings != null) meetings.close();
         engine.close();
-        if (transcriber instanceof WhisperTranscriber w) w.close(); // espera a transcrição em andamento
+        if (shortcut != null) shortcut.close(); // solta o Esc
+        if (keyboard != null) keyboard.close();
+        if (transcriber instanceof ModelRouter r) r.close(); // espera a transcrição em andamento
+        else if (transcriber instanceof WhisperTranscriber w) w.close();
         if (preview instanceof WhisperTranscriber.Preview p) p.close();
     }
 }

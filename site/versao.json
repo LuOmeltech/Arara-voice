@@ -1,19 +1,23 @@
 {
-  "versao": "0.4.4",
-  "data": "2026-11-17",
-  "notas": "Desinstalar o Arara pelo próprio app (Configurações).",
+  "versao": "0.6.0",
+  "data": "2026-12-01",
+  "notas": "Novo modelo Rápido (Parakeet) e aviso \"Não colou\".",
   "arquivos": {
     "windows": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.4.4/Arara-Setup-0.4.4.exe",
-      "sha256": "3459c0f359a2512a0344b855f0be378e2a489865f8dc95a920bf969bc72258c4"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-Setup-0.6.0.exe",
+      "sha256": "7f854bd4ec304532ff48c24228f01793fa5445bf8ed5312e42d08adcc7ac6862"
     },
     "mac-arm64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.4.4/Arara-0.4.4-Mac-AppleSilicon.dmg",
-      "sha256": "5aaa9f9d039a93fe8b696e57bcc7356b9c5635a23298591b54c369eabd3a4bac"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-Mac-AppleSilicon.dmg",
+      "sha256": "e59ccde39aff951e9f23094c31c3505c6e2905cf34c66ec1129c4137818fc9ff"
     },
     "mac-x64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.4.4/Arara-0.4.4-Mac-Intel.dmg",
-      "sha256": "91271ed7ecbe57514b55564102af8be0ee441cdc92800050c1c3f7b9a837c5d9"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-Mac-Intel.dmg",
+      "sha256": "d47b507437def9fd0ed00d0326a3f9bf71fc3a9d2c4b2f98b2ecf07bb635aec5"
+    },
+    "linux-x64": {
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-x86_64.AppImage",
+      "sha256": "30b4a629072e86a12aed0dd449bd885f75eecb3784542eb9553f5e2d5a3addb2"
     }
   }
 }

@@ -83,12 +83,33 @@ class StoresTest {
     }
 
     @Test
+    void ignoredTermsPersistBesideTheDictionary() throws Exception {
+        Path file = dir.resolve("dicionario.json");
+        DictionaryStore d = new JsonDictionaryStore(file);
+        d.add(new Term("davi", "Davi"));
+        d.ignore("PRD");
+        d.ignore("prd");
+        d.ignore("Claude");
+        d.ignore(" ");
+        assertEquals(java.util.Set.of("prd", "claude"), d.ignored());
+        assertEquals("[\n  {\"ouvir\":\"davi\",\"escrever\":\"Davi\"}\n]\n", Files.readString(file),
+                "o dicionario.json continua no formato das versões antigas");
+
+        DictionaryStore reloaded = new JsonDictionaryStore(file);
+        assertEquals(java.util.Set.of("prd", "claude"), reloaded.ignored());
+        reloaded.unignoreAll();
+        assertEquals(java.util.Set.of(), new JsonDictionaryStore(file).ignored());
+        assertEquals(List.of(new Term("davi", "Davi")), new JsonDictionaryStore(file).all());
+    }
+
+    @Test
     void settingsDefaultsAndRoundTrip() throws Exception {
         Path file = dir.resolve("config.json");
         assertEquals(Settings.defaults(), new JsonSettingsStore(file).load());
 
         Settings s = new Settings("Mouse4", Settings.Model.LEVE, Settings.Accel.VULKAN, "Microfone \"USB\"",
-                false, true, false, false, "0.3.0", Settings.Macaw.LEAR, true, true, true, false, Settings.Sound.PIXEL, 80, Settings.SoundLength.LONGA);
+                false, true, false, false, "0.3.0", Settings.Macaw.LEAR, true, true, true, false, Settings.Sound.PIXEL, 80, Settings.SoundLength.LONGA,
+                Settings.PopupStyle.ARARA, false, Settings.PasteKeys.CTRL_V, false);
         new JsonSettingsStore(file).save(s);
         assertEquals(s, new JsonSettingsStore(file).load());
 
@@ -97,6 +118,7 @@ class StoresTest {
         assertEquals("Ctrl+Shift+K", partial.hotkey());
         assertEquals(Settings.defaults().model(), partial.model());
         assertTrue(partial.checkUpdates(), "config.json antigo, sem o campo: verificar atualizações ligado");
+        assertTrue(partial.warnNoPaste(), "config.json antigo, sem o campo: avisar quando não colar ligado");
 
         Files.writeString(file, "lixo");
         assertEquals(Settings.defaults(), new JsonSettingsStore(file).load());
@@ -111,6 +133,32 @@ class StoresTest {
         assertEquals(Settings.Sound.ARARA, s.sound());
         assertEquals(50, s.soundVolume());
         assertEquals(Settings.SoundLength.NORMAL, s.soundLength());
+    }
+
+    @Test
+    void oldConfigWithoutHideDockHidesTheDock() throws Exception {
+        Path file = dir.resolve("config.json");
+        Files.writeString(file, "{\"hotkey\":\"Ctrl+Shift+Space\"}");
+        assertTrue(new JsonSettingsStore(file).load().hideDock(), "config.json de antes da opção: esconde do Dock ao fechar");
+
+        Files.writeString(file, "{\"hideDock\":false}");
+        assertFalse(new JsonSettingsStore(file).load().hideDock());
+    }
+
+    @Test
+    void oldConfigWithoutPopupStyleKeepsFullPopup() throws Exception {
+        Path file = dir.resolve("config.json");
+        Files.writeString(file, "{\"hotkey\":\"Ctrl+Shift+Space\",\"showPopup\":true}");
+        assertEquals(Settings.PopupStyle.COMPLETO, new JsonSettingsStore(file).load().popupStyle(),
+                "config.json de antes do estilo: pop-up completo, como sempre");
+
+        Files.writeString(file, "{\"popupStyle\":\"PAPAGAIO\"}");
+        assertEquals(Settings.PopupStyle.COMPLETO, new JsonSettingsStore(file).load().popupStyle());
+
+        Settings onlyMacaw = Settings.defaults().withPopupStyle(Settings.PopupStyle.ARARA);
+        new JsonSettingsStore(file).save(onlyMacaw);
+        assertEquals(Settings.PopupStyle.ARARA, new JsonSettingsStore(file).load().popupStyle());
+        assertEquals(Settings.PopupStyle.ARARA, onlyMacaw.withHotkey("Mouse4").popupStyle(), "os outros with mantêm o estilo");
     }
 
     @Test
@@ -136,5 +184,20 @@ class StoresTest {
         assertEquals(Settings.Macaw.MARACANA, back.macaw());
         assertTrue(back.lightMode());
         assertFalse(back.startWithWindows(), "os campos antigos continuam");
+    }
+
+    @Test
+    void warnNoPasteDefaultsOnAndSurvivesRoundTrip() throws Exception {
+        Path file = dir.resolve("config.json");
+        assertTrue(Settings.defaults().warnNoPaste());
+        Files.writeString(file, "{\"hotkey\":\"Ctrl+Shift+Space\",\"warnNoPaste\":\"talvez\"}");
+        assertTrue(new JsonSettingsStore(file).load().warnNoPaste(), "valor inválido = padrão (ligado)");
+
+        new JsonSettingsStore(file).save(Settings.defaults().withWarnNoPaste(false).withHotkey("Mouse4"));
+        Settings back = new JsonSettingsStore(file).load();
+        assertFalse(back.warnNoPaste());
+        assertEquals("Mouse4", back.hotkey(), "os outros with mantêm a chave");
+        assertFalse(back.withModel(Settings.Model.LEVE).warnNoPaste());
+        assertTrue(back.withWarnNoPaste(true).warnNoPaste());
     }
 }

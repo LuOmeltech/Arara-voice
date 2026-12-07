@@ -47,6 +47,22 @@ class ScreenshotTest {
         });
     }
 
+    /** Histórico com a faixa "Fora do dicionário" (ditado com sigla, nome e termo técnico). */
+    @Test
+    void desenhaTermosForaDoDicionario() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "precisa de ambiente gráfico (o CI no Windows tem)");
+        DIR.mkdirs();
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            DemoCore core = new DemoCore();
+            core.history().append(new HistoryEntry(LocalDateTime.now(),
+                    "Abre o PRD no GitHub, pede para o Claude revisar e faz o deploy depois."));
+            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+            view.show(1);
+            save(view, 1100, 720, "2b-historico-termos");
+        });
+    }
+
     /** Quadros da arara viva no pop-up: bico fechado, aberto com notinhas, piscando e o voo do "Colado!". */
     @Test
     void desenhaAraraViva() throws Exception {
@@ -77,6 +93,33 @@ class ScreenshotTest {
                     save(popup.view, popup.view.getWidth(), popup.view.getHeight(), "viva-5-voo-" + t / Arara.FLY_TICKS);
                 }
             }
+        });
+    }
+
+    /** Estilo "Só a arara": ouvindo, silêncio, voo da transcrição (3 quadros) e erro, com fundo transparente. */
+    @Test
+    void desenhaMascote() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "precisa de ambiente gráfico (o CI no Windows tem)");
+        new File(DIR, "mascote").mkdirs();
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            Mascot m = new Mascot();
+            m.show(DictationState.LISTENING, null);
+            for (int t = 1; t <= 12; t++) m.animate(DictationState.LISTENING, 0.8f, t);
+            save(m, Mascot.WIDTH, Mascot.HEIGHT, "mascote/1-ouvindo");
+            m.show(DictationState.SILENCE, null);
+            m.animate(DictationState.SILENCE, 0, 1);
+            save(m, Mascot.WIDTH, Mascot.HEIGHT, "mascote/2-silencio");
+            m.show(DictationState.TRANSCRIBING, "Faltam ~4 s");
+            for (int t = 1; t <= Mascot.FLIGHT_TICKS; t++) {
+                m.animate(DictationState.TRANSCRIBING, 0, t);
+                if (t % (Mascot.FLIGHT_TICKS / 4) == 0) {
+                    save(m, Mascot.WIDTH, Mascot.HEIGHT, "mascote/3-transcrevendo-" + t / (Mascot.FLIGHT_TICKS / 4));
+                }
+            }
+            m.show(DictationState.ERROR, "Não detectei fala.");
+            m.animate(DictationState.ERROR, 0, 1);
+            save(m, Mascot.WIDTH, Mascot.HEIGHT, "mascote/4-erro");
         });
     }
 
@@ -761,5 +804,64 @@ class ScreenshotTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /** Aviso "Não colou": aberto, "Copiado!" e texto longo (rola), num tema escuro e num claro. */
+    @Test
+    void desenhaNaoColou() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "precisa de ambiente gráfico (o CI no Windows tem)");
+        String dir = "nao-colou/";
+        new File(DIR, dir).mkdirs();
+        String curto = "Oi, pessoal! A reunião de hoje foi remarcada para as 15h.";
+        String longo = "Oi, pessoal! Só passando para avisar que a reunião de amanhã foi remarcada para as 15h, na sala azul. "
+                + "Quem não puder ir me avisa até o fim do dia, combinado? Levem as anotações do mês e o relatório de "
+                + "vendas atualizado, por favor. Depois a gente fecha o planejamento do próximo trimestre.";
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            DemoCore core = new DemoCore();
+            try {
+                for (boolean light : new boolean[] {false, true}) {
+                    Theme.apply(light ? Settings.Macaw.AZUL : Settings.Macaw.CANINDE, light);
+                    String id = light ? "claro" : "escuro";
+                    NotPastedPopup p = new NotPastedPopup(core.settings());
+                    long[] t = {0};
+                    p.clock = () -> t[0];
+                    p.copier = x -> { };
+                    p.windowed = false;
+                    JFrame f = offscreen(p.view(), NotPastedPopup.WIDTH, NotPastedPopup.HEIGHT);
+                    p.show(curto);
+                    t[0] += 1600;
+                    p.tick(t[0]);
+                    write(paint(f, p.view()), dir + "1-aberto-" + id);
+                    p.copy();
+                    write(paint(f, p.view()), dir + "2-copiado-" + id);
+                    p.show(longo);
+                    f.validate();
+                    write(paint(f, p.view()), dir + "3-texto-longo-" + id);
+                }
+            } finally {
+                Theme.apply(Settings.Macaw.CANINDE, false);
+            }
+        });
+    }
+
+    /** Pop-up com "faltam ~X s" (com e sem texto ao vivo) e a dica de modelo lento. */
+    @Test
+    void desenhaFilaLenta() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "precisa de ambiente gráfico (o CI no Windows tem)");
+        new File(DIR, "fila").mkdirs();
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            RecordingPopup p = new RecordingPopup(new DemoCore().settings());
+            JFrame pop = offscreen(p.view, p.view.getWidth(), p.view.getHeight());
+            p.show(DictationState.TRANSCRIBING);
+            p.onPending(14);
+            write(paint(pop, p.view), "fila/popup-sem-texto");
+            p.onLiveText(ate(14), "");
+            write(paint(pop, p.view), "fila/popup-com-texto");
+            JPanel tip = SlowModelTip.panel(br.arara.core.Settings.Model.PRECISO, x -> {});
+            JFrame f = offscreen(tip, tip.getPreferredSize().width, tip.getPreferredSize().height);
+            write(paint(f, tip), "fila/dica");
+        });
     }
 }
