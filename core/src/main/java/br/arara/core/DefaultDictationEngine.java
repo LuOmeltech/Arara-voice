@@ -554,8 +554,16 @@ final class DefaultDictationEngine implements DictationEngine {
         try {
             if (t.failed) throw new IllegalStateException("trecho falhou");
             text = dictionary.apply(t.text.toString());
-            // Tira os vícios de fala (se ligado nas configurações) só do texto final: a prévia ao vivo segue literal.
-            if (soundSettings != null) text = SpeechCleaner.clean(text, soundSettings.load().cleanup());
+            // Limpa os vícios de fala (se ligado) só no texto final; a prévia ao vivo segue literal. A IA roda aqui,
+            // na thread de transcrição, fora do lock; se a rede falhar, AiCleaner cai na limpeza básica local.
+            if (soundSettings != null) {
+                Settings cfg = soundSettings.load();
+                text = switch (cfg.cleanup()) {
+                    case NENHUMA -> text;
+                    case BASICA -> SpeechCleaner.clean(text, Settings.Cleanup.BASICA);
+                    case IA -> AiCleaner.clean(text, cfg.ai());
+                };
+            }
         } catch (RuntimeException e) {
             fail("Falha ao transcrever o áudio.");
             return;

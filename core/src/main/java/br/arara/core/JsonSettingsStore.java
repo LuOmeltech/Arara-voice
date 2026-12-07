@@ -54,7 +54,16 @@ final class JsonSettingsStore implements SettingsStore {
                 m.get("hideDock") instanceof Boolean b ? b : d.hideDock(), // ausente = esconde do Dock ao fechar
                 enumOr(Settings.PasteKeys.class, m.get("pasteKeys"), d.pasteKeys()), // ausente = Ctrl+Shift+V no Linux
                 m.get("warnNoPaste") instanceof Boolean b ? b : d.warnNoPaste(), // ausente = avisa
-                enumOr(Settings.Cleanup.class, m.get("cleanup"), d.cleanup())); // ausente (config antigo) = básica
+                enumOr(Settings.Cleanup.class, m.get("cleanup"), d.cleanup()), // ausente (config antigo) = básica
+                ai(m.get("ai"), d.ai()));
+    }
+
+    private static Settings.AiSettings ai(Object value, Settings.AiSettings fallback) {
+        if (!(value instanceof Map<?, ?> m)) return fallback;
+        return new Settings.AiSettings(
+                m.get("baseUrl") instanceof String s ? s : fallback.baseUrl(),
+                m.get("model") instanceof String s ? s : fallback.model(),
+                m.get("key") instanceof String s ? s : fallback.key());
     }
 
     private static <E extends Enum<E>> E enumOr(Class<E> type, Object value, E fallback) {
@@ -89,7 +98,12 @@ final class JsonSettingsStore implements SettingsStore {
                 + "  \"hideDock\": " + s.hideDock() + ",\n"
                 + "  \"pasteKeys\": " + Json.quote(s.pasteKeys().name()) + ",\n"
                 + "  \"warnNoPaste\": " + s.warnNoPaste() + ",\n"
-                + "  \"cleanup\": " + Json.quote(s.cleanup().name()) + "\n"
+                + "  \"cleanup\": " + Json.quote(s.cleanup().name()) + ",\n"
+                + "  \"ai\": {\n"
+                + "    \"baseUrl\": " + Json.quote(s.ai().baseUrl()) + ",\n"
+                + "    \"model\": " + Json.quote(s.ai().model()) + ",\n"
+                + "    \"key\": " + Json.quote(s.ai().key()) + "\n"
+                + "  }\n"
                 + "}\n");
         cached = s;
     }

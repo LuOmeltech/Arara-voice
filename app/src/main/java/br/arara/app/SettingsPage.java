@@ -134,11 +134,7 @@ final class SettingsPage extends MainView.Page {
         content.add(section("Voz e captura", Ui.MAC ? "Microfone, modelo e aceleração." : "Microfone, modelo e velocidade.",
                 micRow, modelRow, accelRow));
 
-        content.add(section("Texto", "O que o Arara faz com o texto antes de colar.",
-                row("Limpar vícios de fala",
-                        "Tira gaguejos (\"eu eu quero\") e sons de hesitação (\"ãã\", \"hmm\"). Local, por regras simples; não reescreve o que você disse.",
-                        Ui.toggle(s.cleanup() == Settings.Cleanup.BASICA, "Limpar vícios de fala",
-                                on -> update(x -> x.withCleanup(on ? Settings.Cleanup.BASICA : Settings.Cleanup.NENHUMA))))));
+        content.add(textSection(s));
 
         content.add(soundSection(s));
 
@@ -321,6 +317,59 @@ final class SettingsPage extends MainView.Page {
     private void update(UnaryOperator<Settings> change) {
         settings.save(change.apply(settings.load()));
         onChange.run();
+    }
+
+    /** "Texto": limpeza dos vícios de fala. Não limpar / Básica (regras locais) / IA (um modelo reescreve). */
+    private JPanel textSection(Settings s) {
+        Settings.AiSettings a = s.ai();
+        javax.swing.JTextField url = aiField(a.baseUrl(), "http://localhost:11434/v1");
+        javax.swing.JTextField model = aiField(a.model(), "llama3.1");
+        javax.swing.JTextField key = aiField(a.key(), "sk-… (em branco para um modelo local)");
+        Runnable saveAi = () -> update(x -> x.withAi(
+                new Settings.AiSettings(url.getText(), model.getText(), key.getText())));
+        for (javax.swing.JTextField f : new javax.swing.JTextField[] {url, model, key}) {
+            f.addFocusListener(new FocusAdapter() {
+                @Override
+                public void focusLost(FocusEvent e) {
+                    saveAi.run();
+                }
+            });
+        }
+
+        JPanel ai = Ui.column(
+                row("Endereço da API", "Compatível com a API de chat da OpenAI. Local (Ollama, LM Studio) ou na nuvem.", url),
+                row("Modelo", "Nome do modelo nesse servidor.", model),
+                row("Chave", "Guardada só neste computador, em config.json.", key),
+                aiNote());
+        ai.setVisible(s.cleanup() == Settings.Cleanup.IA);
+
+        JComponent mode = row("Limpar vícios de fala",
+                "Básica: tira gaguejos e hesitações por regras locais, sem mudar o que você disse. "
+                        + "IA: um modelo reescreve o ditado (aplica correções ditas em voz alta, formata).",
+                Ui.segmented(new String[] {"Não limpar", "Básica", "IA"}, s.cleanup().ordinal(), "Limpar vícios de fala",
+                        i -> {
+                            update(x -> x.withCleanup(Settings.Cleanup.values()[i]));
+                            ai.setVisible(i == Settings.Cleanup.IA.ordinal());
+                            ai.revalidate();
+                            ai.repaint();
+                        }));
+        return section("Texto", "O que o Arara faz com o texto antes de colar.", mode, ai);
+    }
+
+    private javax.swing.JTextField aiField(String value, String placeholder) {
+        javax.swing.JTextField f = Ui.field(placeholder);
+        f.setText(value);
+        f.setPreferredSize(new Dimension(300, 40));
+        return f;
+    }
+
+    /** Aviso de privacidade no modo IA: com a nuvem, o texto sai do computador. */
+    private JComponent aiNote() {
+        JLabel note = Ui.label("<html><div style='width:560px'>Com a IA, só o texto do ditado é enviado para esse"
+                + " endereço (nunca o áudio). Para ficar 100% no seu Mac, aponte para um modelo local.</div></html>",
+                Theme.regular(12), Theme.TEXT_SOFT);
+        note.setBorder(new EmptyBorder(14, 0, 0, 0));
+        return note;
     }
 
     private void recordHotkey(JButton button) {
